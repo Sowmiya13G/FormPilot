@@ -1,13 +1,24 @@
 import React, { Suspense } from 'react';
+import { redirect } from 'next/navigation';
 import AdminSidebar from '@/components/layout/AdminSidebar';
 import AdminHeader from '@/components/layout/AdminHeader';
 import { SidebarProvider } from '@/context/SidebarContext';
+import { getCurrentUser } from '@/lib/auth/permissions';
 
-export default function AdminLayout({
+// Admin segments read the session on every request and must not be prerendered
+// into a static shell.
+export const instant = false;
+
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect('/login');
+  }
+
   return (
     <SidebarProvider>
       <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 font-sans selection:bg-purple-500/20 selection:text-purple-700 dark:selection:text-purple-300">

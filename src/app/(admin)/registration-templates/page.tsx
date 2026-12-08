@@ -1,17 +1,9 @@
 import React, { Suspense } from 'react';
-import connectToDatabase from '@/lib/db/mongoose';
-import RegistrationTemplate from '@/models/RegistrationTemplate';
-import RegistrationTemplateListClient from './RegistrationTemplateListClient';
-import { IRegistrationTemplate } from '@/types';
+import RegistrationTemplateListClient from '@/features/registration-templates/RegistrationTemplateListClient';
+import { loadTemplates } from '@/features/registration-templates/server';
 
 async function TemplateDataLoader() {
-  await connectToDatabase();
-
-  const rawTemplates = await RegistrationTemplate.find({})
-    .sort({ updatedAt: -1 })
-    .lean();
-
-  const templates: IRegistrationTemplate[] = JSON.parse(JSON.stringify(rawTemplates));
+  const templates = await loadTemplates();
 
   return <RegistrationTemplateListClient initialTemplates={templates} />;
 }

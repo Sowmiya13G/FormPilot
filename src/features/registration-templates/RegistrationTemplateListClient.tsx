@@ -12,8 +12,6 @@ import {
   Eye,
   Archive,
   Layers,
-  CheckCircle2,
-  AlertCircle,
   Download,
   Globe,
 } from 'lucide-react';
@@ -22,6 +20,7 @@ import Badge from '@/components/ui/Badge';
 import Card from '@/components/ui/Card';
 import { IRegistrationTemplate, TemplateStatus } from '@/types';
 import { useToast } from '@/context/ToastContext';
+import { archiveTemplate, fetchTemplates, setTemplatePublished } from './api';
 
 interface RegistrationTemplateListClientProps {
   initialTemplates: IRegistrationTemplate[];
@@ -35,21 +34,14 @@ export function RegistrationTemplateListClient({
   const [templates, setTemplates] = useState<IRegistrationTemplate[]>(initialTemplates);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | TemplateStatus>('All');
-  const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const showNotification = (type: 'success' | 'error', message: string) => {
     toast[type](message);
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 3500);
   };
 
   const refreshTemplates = async () => {
     try {
-      const res = await fetch('/api/templates');
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setTemplates(data.data);
-      }
+      setTemplates(await fetchTemplates());
     } catch (e) {
       console.error(e);
     }
@@ -60,11 +52,7 @@ export function RegistrationTemplateListClient({
     const action = isPublishing ? 'publish' : 'unpublish';
 
     try {
-      const res = await fetch(`/api/templates/${t._id}/${action}`, {
-        method: 'POST',
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      await setTemplatePublished(t._id, action);
 
       showNotification('success', isPublishing ? 'Template published!' : 'Template reverted to draft');
       refreshTemplates();
@@ -77,11 +65,7 @@ export function RegistrationTemplateListClient({
     if (!confirm('Are you sure you want to archive this template?')) return;
 
     try {
-      const res = await fetch(`/api/templates/${id}`, {
-        method: 'DELETE',
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      await archiveTemplate(id);
 
       showNotification('success', 'Template archived successfully');
       refreshTemplates();

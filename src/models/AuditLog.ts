@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 
 export interface IAuditLogDocument extends Document {
+  orgId?: string;
   actor: string;
   action: string;
   resourceType: string;
@@ -14,6 +15,10 @@ export interface IAuditLogDocument extends Document {
 
 const AuditLogSchema = new Schema<IAuditLogDocument>(
   {
+    orgId: {
+      type: String,
+      index: true,
+    },
     actor: {
       type: String,
       required: true,

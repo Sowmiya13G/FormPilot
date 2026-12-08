@@ -2,14 +2,27 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db/mongoose';
 import SystemSetting from '@/models/SystemSetting';
 import Integration from '@/models/Integration';
+import { handleAuthError } from '@/lib/auth/permissions';
+import { requireOrgAdmin, withOrgScope } from '@/lib/org/context';
+import { SessionUser } from '@/types';
 
 export async function GET() {
+  let orgId: string;
+  let isDefaultOrg: boolean;
+  try {
+    ({ orgId, isDefaultOrg } = await requireOrgAdmin());
+  } catch (error) {
+    return handleAuthError(error);
+  }
+
   try {
     await connectDB();
 
     const [settingsList, integration] = await Promise.all([
-      SystemSetting.find({}).lean(),
-      Integration.findOne({ provider: 'GOOGLE_WORKSPACE' }).lean(),
+      SystemSetting.find(withOrgScope({}, orgId, isDefaultOrg)).lean(),
+      Integration.findOne(
+        withOrgScope({ provider: 'GOOGLE_WORKSPACE' }, orgId, isDefaultOrg)
+      ).lean(),
     ]);
 
     const settingsMap: Record<string, unknown> = {};
@@ -40,6 +53,18 @@ export async function GET() {
 }
 
 export async function PATCH(request: NextRequest) {
+  let admin: SessionUser;
+  let orgId: string;
+  let isDefaultOrg: boolean;
+  try {
+    const context = await requireOrgAdmin();
+    admin = context.user;
+    orgId = context.orgId;
+    isDefaultOrg = context.isDefaultOrg;
+  } catch (error) {
+    return handleAuthError(error);
+  }
+
   try {
     const body = await request.json();
     await connectDB();
@@ -48,26 +73,47 @@ export async function PATCH(request: NextRequest) {
 
     if (settings && typeof settings === 'object') {
       for (const [key, val] of Object.entries(settings)) {
-        await SystemSetting.findOneAndUpdate(
-          { key },
-          { $set: { key, value: val, updatedBy: 'admin@wonderla.com' } },
-          { upsert: true }
+        const existing = await SystemSetting.findOne(
+          withOrgScope({ key }, orgId, isDefaultOrg)
         );
+        if (existing) {
+          await SystemSetting.updateOne(
+            { _id: existing._id },
+            { $set: { orgId, value: val, updatedBy: admin.email } }
+          );
+        } else {
+          await SystemSetting.create({
+            orgId,
+            key,
+            value: val,
+            updatedBy: admin.email,
+          });
+        }
       }
     }
 
     if (googleConfig && typeof googleConfig === 'object') {
-      await Integration.findOneAndUpdate(
-        { provider: 'GOOGLE_WORKSPACE' },
-        {
-          $set: {
-            'config.rootDriveFolderId': googleConfig.rootDriveFolderId,
-            'config.defaultSpreadsheetId': googleConfig.defaultSpreadsheetId,
-            'config.defaultSenderEmail': googleConfig.defaultSenderEmail,
-          },
-        },
-        { upsert: true }
+      const existing = await Integration.findOne(
+        withOrgScope({ provider: 'GOOGLE_WORKSPACE' }, orgId, isDefaultOrg)
       );
+
+      const nextConfig = {
+        ...(existing?.config || {}),
+        ...googleConfig,
+      };
+
+      if (existing) {
+        await Integration.updateOne(
+          { _id: existing._id },
+          { $set: { orgId, config: nextConfig } }
+        );
+      } else {
+        await Integration.create({
+          orgId,
+          provider: 'GOOGLE_WORKSPACE',
+          config: nextConfig,
+        });
+      }
     }
 
     return NextResponse.json({

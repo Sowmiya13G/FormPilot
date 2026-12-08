@@ -5,6 +5,8 @@ import Component from '@/models/Component';
 import { generateStandaloneHtml } from '@/lib/html-export/generate-standalone-html';
 import { IRegistrationTemplate, IComponent } from '@/types';
 import mongoose from 'mongoose';
+import { handleAuthError } from '@/lib/auth/permissions';
+import { requireOrgEditor, withOrgScope } from '@/lib/org/context';
 
 interface RouteParams {
   params: Promise<{
@@ -13,13 +15,23 @@ interface RouteParams {
 }
 
 export async function GET(req: NextRequest, { params }: RouteParams) {
+  let orgId: string;
+  let isDefaultOrg: boolean;
+  try {
+    const context = await requireOrgEditor();
+    orgId = context.orgId;
+    isDefaultOrg = context.isDefaultOrg;
+  } catch (error) {
+    return handleAuthError(error);
+  }
+
   try {
     await connectToDatabase();
     const { templateId } = await params;
 
     const isObjectId = mongoose.Types.ObjectId.isValid(templateId);
     const rawTemplate = await RegistrationTemplate.findOne(
-      isObjectId ? { _id: templateId } : { slug: templateId }
+      withOrgScope(isObjectId ? { _id: templateId } : { slug: templateId }, orgId, isDefaultOrg)
     ).lean();
 
     if (!rawTemplate) {
@@ -31,7 +43,9 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
     const template: IRegistrationTemplate = JSON.parse(JSON.stringify(rawTemplate));
 
-    const rawComponents = await Component.find({ active: true }).lean();
+    const rawComponents = await Component.find(
+      withOrgScope({ active: true }, orgId, isDefaultOrg)
+    ).lean();
     const components: IComponent[] = JSON.parse(JSON.stringify(rawComponents));
 
     const publicApiBaseUrl =

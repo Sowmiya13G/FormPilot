@@ -1,22 +1,9 @@
 import React, { Suspense } from 'react';
-import connectDB from '@/lib/db/mongoose';
-import Registration from '@/models/Registration';
-import RegistrationsClient from './RegistrationsClient';
-import { IRegistration } from '@/types';
+import RegistrationsClient from '@/features/registrations/RegistrationsClient';
+import { loadRegistrations } from '@/features/registrations/server';
 
 async function RegistrationsDataLoader() {
-  await connectDB();
-
-  const [rawRegistrations, total, distinctEvents] = await Promise.all([
-    Registration.find({})
-      .sort({ createdAt: -1 })
-      .limit(20)
-      .lean(),
-    Registration.countDocuments(),
-    Registration.distinct('eventName'),
-  ]);
-
-  const registrations: IRegistration[] = JSON.parse(JSON.stringify(rawRegistrations));
+  const { registrations, total, distinctEvents } = await loadRegistrations();
 
   return (
     <RegistrationsClient

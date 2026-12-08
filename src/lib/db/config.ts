@@ -12,7 +12,12 @@ export function isLocalMode(): boolean {
     return false;
   }
 
-  // 2. Default to local data mode if not explicitly turned off or if MONGODB_URI is absent/local
+  // 2. Production must explicitly opt into local JSON storage via USE_LOCAL_DATA=true.
+  if (process.env.NODE_ENV === 'production') {
+    return false;
+  }
+
+  // 3. Default to local data mode if not explicitly turned off or if MONGODB_URI is absent/local
   const mongoUri = process.env.MONGODB_URI;
   if (!mongoUri || mongoUri === 'local' || mongoUri.includes('localhost:27017')) {
     // Default to true for zero-friction local development

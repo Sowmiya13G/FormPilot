@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db/mongoose';
 import RegistrationTemplate from '@/models/RegistrationTemplate';
-import { requireEditor, requireAdmin, handleAuthError } from '@/lib/auth/permissions';
+import { handleAuthError } from '@/lib/auth/permissions';
+import { requireOrgContext, requireOrgEditor, requireOrgAdmin, withOrgScope } from '@/lib/org/context';
 import { updateTemplateSchema } from '@/lib/validations/template';
 import { logAudit } from '@/lib/audit';
 import mongoose from 'mongoose';
@@ -14,12 +15,13 @@ interface RouteParams {
 
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
+    const { orgId, isDefaultOrg } = await requireOrgContext();
     await connectToDatabase();
     const { templateId } = await params;
 
     const isObjectId = mongoose.Types.ObjectId.isValid(templateId);
     const template = await RegistrationTemplate.findOne(
-      isObjectId ? { _id: templateId } : { slug: templateId }
+      withOrgScope(isObjectId ? { _id: templateId } : { slug: templateId }, orgId, isDefaultOrg)
     ).lean();
 
     if (!template) {
@@ -40,7 +42,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
 export async function PATCH(req: NextRequest, { params }: RouteParams) {
   try {
-    const editor = await requireEditor();
+    const { user: editor, orgId, isDefaultOrg } = await requireOrgEditor();
     const { templateId } = await params;
     await connectToDatabase();
 
@@ -60,7 +62,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
     const isObjectId = mongoose.Types.ObjectId.isValid(templateId);
     const template = await RegistrationTemplate.findOne(
-      isObjectId ? { _id: templateId } : { slug: templateId }
+      withOrgScope(isObjectId ? { _id: templateId } : { slug: templateId }, orgId, isDefaultOrg)
     );
 
     if (!template) {
@@ -82,6 +84,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     await template.save();
 
     await logAudit({
+      orgId,
       actor: editor.email,
       action: 'TEMPLATE_UPDATED',
       resourceType: 'RegistrationTemplate',
@@ -107,13 +110,13 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   try {
-    const admin = await requireAdmin();
+    const { user: admin, orgId, isDefaultOrg } = await requireOrgAdmin();
     const { templateId } = await params;
     await connectToDatabase();
 
     const isObjectId = mongoose.Types.ObjectId.isValid(templateId);
     const template = await RegistrationTemplate.findOne(
-      isObjectId ? { _id: templateId } : { slug: templateId }
+      withOrgScope(isObjectId ? { _id: templateId } : { slug: templateId }, orgId, isDefaultOrg)
     );
 
     if (!template) {
@@ -127,6 +130,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     await template.save();
 
     await logAudit({
+      orgId,
       actor: admin.email,
       action: 'TEMPLATE_ARCHIVED',
       resourceType: 'RegistrationTemplate',

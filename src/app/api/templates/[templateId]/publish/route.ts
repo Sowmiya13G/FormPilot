@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db/mongoose';
 import RegistrationTemplate from '@/models/RegistrationTemplate';
-import { requireEditor, handleAuthError } from '@/lib/auth/permissions';
+import { handleAuthError } from '@/lib/auth/permissions';
+import { requireOrgEditor, withOrgScope } from '@/lib/org/context';
 import { logAudit } from '@/lib/audit';
 import mongoose from 'mongoose';
 
@@ -13,13 +14,13 @@ interface RouteParams {
 
 export async function POST(req: NextRequest, { params }: RouteParams) {
   try {
-    const editor = await requireEditor();
+    const { user: editor, orgId, isDefaultOrg } = await requireOrgEditor();
     const { templateId } = await params;
     await connectToDatabase();
 
     const isObjectId = mongoose.Types.ObjectId.isValid(templateId);
     const template = await RegistrationTemplate.findOne(
-      isObjectId ? { _id: templateId } : { slug: templateId }
+      withOrgScope(isObjectId ? { _id: templateId } : { slug: templateId }, orgId, isDefaultOrg)
     );
 
     if (!template) {
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     await template.save();
 
     await logAudit({
+      orgId,
       actor: editor.email,
       action: 'TEMPLATE_PUBLISHED',
       resourceType: 'RegistrationTemplate',

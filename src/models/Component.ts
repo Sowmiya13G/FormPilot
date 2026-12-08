@@ -1,46 +1,13 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
-
-export type ComponentFieldType =
-  | 'text'
-  | 'email'
-  | 'tel'
-  | 'number'
-  | 'date'
-  | 'select'
-  | 'radio'
-  | 'checkbox'
-  | 'checkbox-group'
-  | 'textarea'
-  | 'file'
-  | 'hidden'
-  | 'section'
-  | 'info'
-  | 'repeatable';
-
-export type ComponentCategory =
-  | 'Personal Details'
-  | 'Travel & Stay'
-  | 'ID & Verification'
-  | 'Family & Kids'
-  | 'Custom';
-
-export interface ISelectOption {
-  label: string;
-  value: string;
-}
-
-export interface IValidationConfig {
-  minLength?: number;
-  maxLength?: number;
-  pattern?: string;
-  patternMessage?: string;
-  minValue?: number;
-  maxValue?: number;
-  maxFileSize?: number; // in bytes, default 5242880 (5MB)
-  allowedFileTypes?: string[]; // e.g. ['.jpg', '.jpeg', '.png', '.pdf']
-}
+import {
+  ComponentFieldType,
+  ComponentCategory,
+  ISelectOption,
+  IValidationConfig,
+} from '@/types';
 
 export interface IComponentDocument extends Document {
+  orgId?: string;
   key: string;
   label: string;
   description?: string;
@@ -60,6 +27,10 @@ export interface IComponentDocument extends Document {
 
 const ComponentSchema = new Schema<IComponentDocument>(
   {
+    orgId: {
+      type: String,
+      index: true,
+    },
     key: {
       type: String,
       required: true,

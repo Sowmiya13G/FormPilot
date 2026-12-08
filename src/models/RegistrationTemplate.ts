@@ -1,51 +1,15 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
-
-export type TemplateStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
-
-export type ConditionOperator =
-  | 'equals'
-  | 'notEquals'
-  | 'isEmpty'
-  | 'isNotEmpty'
-  | 'greaterThan'
-  | 'lessThan'
-  | 'contains';
-
-export interface IConditionRule {
-  fieldKey: string;
-  operator: ConditionOperator;
-  value?: unknown;
-}
-
-export interface IConditionalConfig {
-  action: 'show' | 'hide';
-  matchType: 'all' | 'any';
-  rules: IConditionRule[];
-}
-
-export interface ITemplateField {
-  componentKey: string;
-  fieldKey: string;
-  label?: string;
-  placeholder?: string;
-  helpText?: string;
-  required?: boolean;
-  order: number;
-  width?: 'full' | 'half' | 'third';
-  conditionalConfig?: IConditionalConfig;
-  validationOverride?: Record<string, unknown>;
-}
-
-export interface IThemeConfig {
-  primaryColor?: string; // hex, e.g. #2563eb
-  backgroundColor?: string;
-  backgroundImageUrl?: string;
-  bannerImageUrl?: string;
-  logoUrl?: string;
-  fontFamily?: string;
-}
+import {
+  TemplateStatus,
+  ConditionOperator,
+  IConditionRule,
+  IConditionalConfig,
+  ITemplateField,
+  IThemeConfig,
+} from '@/types';
 
 export interface IRegistrationTemplateDocument extends Document {
+  orgId?: string;
   eventName: string;
   slug: string;
   description?: string;
@@ -117,6 +81,10 @@ const ThemeConfigSchema = new Schema<IThemeConfig>(
 
 const RegistrationTemplateSchema = new Schema<IRegistrationTemplateDocument>(
   {
+    orgId: {
+      type: String,
+      index: true,
+    },
     eventName: {
       type: String,
       required: true,

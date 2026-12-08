@@ -1,13 +1,28 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { signIn } from 'next-auth/react';
+import { useSearchParams } from 'next/navigation';
 import { ShieldCheck, AlertCircle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 
-export default function LoginPage() {
+const ERROR_MESSAGES: Record<string, string> = {
+  Configuration: 'Server auth is misconfigured. Check AUTH_SECRET and Google OAuth env vars.',
+  AccessDenied: 'Access denied. Your email is not allowlisted.',
+  OAuthAccountNotLinked: 'This email is already linked to a different sign-in method.',
+  OAuthSignin: 'Could not start Google sign-in. Check Google OAuth configuration.',
+  OAuthCallback: 'Google sign-in callback failed. Check Google OAuth configuration.',
+  Default: 'Sign-in failed. Please try again.',
+};
+
+function LoginContent() {
   const [isLoading, setIsLoading] = useState(false);
+  const searchParams = useSearchParams();
+  const errorKey = searchParams.get('error');
+  const errorMessage = errorKey
+    ? (ERROR_MESSAGES[errorKey] || ERROR_MESSAGES.Default)
+    : null;
 
   const handleGoogleSignIn = async () => {
     try {
@@ -38,6 +53,12 @@ export default function LoginPage() {
         {/* Login Card */}
         <Card className="shadow-lg border-slate-200 dark:border-slate-800">
           <CardContent className="p-6 space-y-5">
+            {errorMessage && (
+              <div className="rounded-lg bg-red-50 dark:bg-red-950/40 p-3.5 flex items-start gap-3 border border-red-100 dark:border-red-900/50">
+                <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                <p className="text-xs text-red-800 dark:text-red-300 leading-relaxed">{errorMessage}</p>
+              </div>
+            )}
             <Button
               variant="outline"
               size="lg"
@@ -81,6 +102,14 @@ export default function LoginPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginContent />
+    </Suspense>
   );
 }
 

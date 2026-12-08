@@ -21,14 +21,28 @@ export interface SessionUser {
   name: string;
   image?: string;
   role: Role;
+  /** Active organization for this session, when resolved. */
+  orgId?: string;
 }
 
-export interface ApiResponse<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  details?: unknown;
-  message?: string;
+export interface IOrganization {
+  _id: string;
+  name: string;
+  slug: string;
+  active: boolean;
+  createdBy?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface IMembership {
+  _id: string;
+  userId: string;
+  orgId: string;
+  role: Role;
+  active: boolean;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export type ComponentFieldType =
@@ -73,6 +87,7 @@ export interface IValidationConfig {
 
 export interface IComponent {
   _id: string;
+  orgId?: string;
   key: string;
   label: string;
   description?: string;
@@ -137,6 +152,7 @@ export interface IThemeConfig {
 
 export interface IRegistrationTemplate {
   _id: string;
+  orgId?: string;
   eventName: string;
   slug: string;
   description?: string;
@@ -183,8 +199,80 @@ export interface IIntegrationError {
   timestamp: Date;
 }
 
+export type CampaignStatus =
+  | 'DRAFT'
+  | 'QUEUED'
+  | 'SENDING'
+  | 'SENT'
+  | 'PARTIALLY_SENT'
+  | 'FAILED';
+
+export interface IEmailCampaign {
+  _id: string;
+  orgId?: string;
+  subject: string;
+  body: string;
+  bannerImageUrl?: string;
+  registrationUrl: string;
+  fallbackText?: string;
+  recipients: string[];
+  sender?: string;
+  status: CampaignStatus;
+  sentCount: number;
+  failedCount: number;
+  providerMessageIds: string[];
+  errorDetails: Array<{
+    recipient: string;
+    error: string;
+    timestamp: Date;
+  }>;
+  sentAt?: Date;
+  createdBy?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type IntegrationProvider = 'GOOGLE_WORKSPACE' | 'SMTP';
+export type IntegrationStatus = 'CONNECTED' | 'DISCONNECTED' | 'ERROR';
+
+export interface IEncryptedTokens {
+  accessToken?: string;
+  refreshToken?: string;
+  idToken?: string;
+  tokenType?: string;
+  expiryDate?: number;
+}
+
+export interface IIntegration {
+  _id: string;
+  orgId?: string;
+  provider: IntegrationProvider;
+  ownerEmail?: string;
+  encryptedTokens: IEncryptedTokens;
+  scopes: string[];
+  status: IntegrationStatus;
+  lastTestedAt?: Date;
+  lastTestResult?: {
+    success: boolean;
+    message?: string;
+    services?: {
+      drive?: boolean;
+      sheets?: boolean;
+      gmail?: boolean;
+    };
+  };
+  config: {
+    rootDriveFolderId?: string;
+    defaultSpreadsheetId?: string;
+    defaultSenderEmail?: string;
+  };
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface IRegistration {
   _id: string;
+  orgId?: string;
   registrationId: string;
   templateId: string;
   templateVersion: number;

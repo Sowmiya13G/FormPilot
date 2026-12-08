@@ -107,6 +107,7 @@ export class LocalQuery<T> {
   private skipCount: number = 0;
   private limitCount?: number;
   private isSingle: boolean;
+  private projection?: string | Record<string, 0 | 1 | boolean>;
 
   constructor(results: T[], isSingle: boolean = false) {
     this.results = [...results];
@@ -128,8 +129,50 @@ export class LocalQuery<T> {
     return this;
   }
 
+  select(fields: string | Record<string, 0 | 1 | boolean>): this {
+    this.projection = fields;
+    return this;
+  }
+
   lean(): this {
     return this;
+  }
+
+  private applyProjection(doc: any): any {
+    if (!this.projection || !doc || typeof doc !== 'object') return doc;
+    const out: any = { ...doc };
+
+    if (typeof this.projection === 'string') {
+      const fields = this.projection.split(/\s+/).map((f) => f.trim()).filter(Boolean);
+      const excludes = fields.filter((f) => f.startsWith('-')).map((f) => f.slice(1));
+      const includes = fields.filter((f) => !f.startsWith('-'));
+      if (includes.length > 0) {
+        const projected: any = {};
+        // always preserve _id unless explicitly excluded
+        if (!excludes.includes('_id') && '_id' in out) projected._id = out._id;
+        for (const f of includes) projected[f] = (out as any)[f];
+        return projected;
+      }
+      for (const f of excludes) {
+        delete out[f];
+      }
+      return out;
+    }
+
+    const entries = Object.entries(this.projection);
+    const hasIncludes = entries.some(([, v]) => v === 1 || v === true);
+    if (hasIncludes) {
+      const projected: any = {};
+      for (const [k, v] of entries) {
+        if (v === 1 || v === true) projected[k] = (out as any)[k];
+      }
+      if (!entries.some(([k]) => k === '_id') && '_id' in out) projected._id = out._id;
+      return projected;
+    }
+    for (const [k, v] of entries) {
+      if (v === 0 || v === false) delete out[k];
+    }
+    return out;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -158,6 +201,10 @@ export class LocalQuery<T> {
 
     if (this.limitCount !== undefined) {
       res = res.slice(0, this.limitCount);
+    }
+
+    if (this.projection) {
+      res = res.map((doc) => this.applyProjection(doc));
     }
 
     if (this.isSingle) {
@@ -288,23 +335,29 @@ export class LocalStore<T extends Record<string, any> = Record<string, any>> {
 
   // --- Mongoose-Compatible Methods ---
 
-  find(filter?: Record<string, any>): LocalQuery<T> {
+  find(filter?: Record<string, any>, projection?: string | Record<string, 0 | 1 | boolean>): LocalQuery<T> {
     const items = this.getItems().filter((item) => matchFilter(item, filter));
     const wrappedItems = items.map((i) => this.wrapDoc(i));
-    return new LocalQuery<T>(wrappedItems, false);
+    const q = new LocalQuery<T>(wrappedItems, false);
+    if (projection) q.select(projection);
+    return q;
   }
 
-  findOne(filter?: Record<string, any>): LocalQuery<T> {
+  findOne(filter?: Record<string, any>, projection?: string | Record<string, 0 | 1 | boolean>): LocalQuery<T> {
     const items = this.getItems().filter((item) => matchFilter(item, filter));
     const wrappedItems = items.map((i) => this.wrapDoc(i));
-    return new LocalQuery<T>(wrappedItems, true);
+    const q = new LocalQuery<T>(wrappedItems, true);
+    if (projection) q.select(projection);
+    return q;
   }
 
-  findById(id: string | { toString: () => string }): LocalQuery<T> {
+  findById(id: string | { toString: () => string }, projection?: string | Record<string, 0 | 1 | boolean>): LocalQuery<T> {
     const idStr = String(id);
     const items = this.getItems().filter((item) => String(item._id) === idStr);
     const wrappedItems = items.map((i) => this.wrapDoc(i));
-    return new LocalQuery<T>(wrappedItems, true);
+    const q = new LocalQuery<T>(wrappedItems, true);
+    if (projection) q.select(projection);
+    return q;
   }
 
   async create(data: Partial<T> | Partial<T>[]): Promise<any> {

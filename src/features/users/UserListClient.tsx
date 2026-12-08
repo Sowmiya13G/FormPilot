@@ -9,8 +9,6 @@ import {
   Trash2,
   Power,
   User as UserIcon,
-  AlertCircle,
-  CheckCircle2,
 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import Badge from '@/components/ui/Badge';
@@ -20,6 +18,7 @@ import InviteUserModal from '@/components/users/InviteUserModal';
 import EditUserRoleModal from '@/components/users/EditUserRoleModal';
 import { IUser } from '@/types';
 import { useToast } from '@/context/ToastContext';
+import { deleteUser, fetchUsers, setUserActive } from './api';
 
 interface UserListClientProps {
   initialUsers: IUser[];
@@ -36,21 +35,14 @@ export function UserListClient({ initialUsers }: UserListClientProps) {
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<IUser | null>(null);
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
-  const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const showNotification = (type: 'success' | 'error', message: string) => {
     toast[type](message);
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 4000);
   };
 
   const refreshUsers = async () => {
     try {
-      const res = await fetch('/api/users');
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setUsers(data.data);
-      }
+      setUsers(await fetchUsers());
     } catch (e) {
       console.error('Failed to refresh users:', e);
     }
@@ -63,13 +55,7 @@ export function UserListClient({ initialUsers }: UserListClientProps) {
     }
 
     try {
-      const res = await fetch(`/api/users/${user._id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ active: !user.active }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      await setUserActive(user._id, !user.active);
 
       showNotification('success', `User ${!user.active ? 'activated' : 'deactivated'} successfully`);
       refreshUsers();
@@ -91,11 +77,7 @@ export function UserListClient({ initialUsers }: UserListClientProps) {
     }
 
     try {
-      const res = await fetch(`/api/users/${user._id}`, {
-        method: 'DELETE',
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      await deleteUser(user._id);
 
       showNotification('success', 'User removed successfully');
       refreshUsers();

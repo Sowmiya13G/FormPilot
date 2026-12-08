@@ -1,21 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db/mongoose';
 import Registration from '@/models/Registration';
+import { handleAuthError } from '@/lib/auth/permissions';
+import { requireOrgContext, requireOrgEditor, withOrgScope } from '@/lib/org/context';
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ registrationId: string }> }
 ) {
+  let orgId: string;
+  let isDefaultOrg: boolean;
+  try {
+    ({ orgId, isDefaultOrg } = await requireOrgContext());
+  } catch (error) {
+    return handleAuthError(error);
+  }
+
   try {
     const { registrationId } = await params;
     await connectDB();
 
-    const registration = await Registration.findOne({
-      $or: [
-        { registrationId },
-        { _id: registrationId.match(/^[0-9a-fA-F]{24}$/) ? registrationId : null },
-      ],
-    }).lean();
+    const registration = await Registration.findOne(
+      withOrgScope(
+        {
+          $or: [
+            { registrationId },
+            { _id: registrationId.match(/^[0-9a-fA-F]{24}$/) ? registrationId : null },
+          ],
+        },
+        orgId,
+        isDefaultOrg
+      )
+    ).lean();
 
     if (!registration) {
       return NextResponse.json(
@@ -38,6 +54,14 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ registrationId: string }> }
 ) {
+  let orgId: string;
+  let isDefaultOrg: boolean;
+  try {
+    ({ orgId, isDefaultOrg } = await requireOrgEditor());
+  } catch (error) {
+    return handleAuthError(error);
+  }
+
   try {
     const { registrationId } = await params;
     const body = await request.json();
@@ -54,12 +78,16 @@ export async function PATCH(
     }
 
     const updated = await Registration.findOneAndUpdate(
-      {
-        $or: [
-          { registrationId },
-          { _id: registrationId.match(/^[0-9a-fA-F]{24}$/) ? registrationId : null },
-        ],
-      },
+      withOrgScope(
+        {
+          $or: [
+            { registrationId },
+            { _id: registrationId.match(/^[0-9a-fA-F]{24}$/) ? registrationId : null },
+          ],
+        },
+        orgId,
+        isDefaultOrg
+      ),
       { $set: updates },
       { new: true }
     ).lean();

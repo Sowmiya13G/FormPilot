@@ -1,11 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db/mongoose';
 import EmailCampaign from '@/models/EmailCampaign';
+import { handleAuthError } from '@/lib/auth/permissions';
+import { requireOrgContext, requireOrgEditor, withOrgScope } from '@/lib/org/context';
+import { SessionUser } from '@/types';
 
 export async function GET() {
+  let orgId: string;
+  let isDefaultOrg: boolean;
+  try {
+    ({ orgId, isDefaultOrg } = await requireOrgContext());
+  } catch (error) {
+    return handleAuthError(error);
+  }
+
   try {
     await connectDB();
-    const campaigns = await EmailCampaign.find({})
+    const campaigns = await EmailCampaign.find(withOrgScope({}, orgId, isDefaultOrg))
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();
@@ -21,6 +32,16 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  let user: SessionUser;
+  let orgId: string;
+  try {
+    const context = await requireOrgEditor();
+    user = context.user;
+    orgId = context.orgId;
+  } catch (error) {
+    return handleAuthError(error);
+  }
+
   try {
     const body = await request.json();
     const {
@@ -60,6 +81,7 @@ export async function POST(request: NextRequest) {
     await connectDB();
 
     const campaign = await EmailCampaign.create({
+      orgId,
       subject: subject.trim(),
       body: contentBody,
       registrationUrl: registrationUrl.trim(),
@@ -67,6 +89,7 @@ export async function POST(request: NextRequest) {
       fallbackText: fallbackText?.trim() || undefined,
       recipients: recipientList,
       status: 'DRAFT',
+      createdBy: user.email,
     });
 
     return NextResponse.json(

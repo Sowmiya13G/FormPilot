@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "lint:ci": "eslint src/app src/components src/config src/features src/models src/types src/lib/api src/lib/org src/lib/google src/lib/auth src/lib/email",
     "test": "vitest run",
     "test:unit": "vitest run",
     "seed:admins": "tsx scripts/seed-admins.ts",

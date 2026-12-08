@@ -3,21 +3,37 @@ import { Readable } from 'stream';
 import connectDB from '@/lib/db/mongoose';
 import Registration from '@/models/Registration';
 import { getFileStreamFromDrive } from '@/lib/google/drive';
+import { handleAuthError } from '@/lib/auth/permissions';
+import { requireOrgEditor, withOrgScope } from '@/lib/org/context';
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ registrationId: string; fileId: string }> }
 ) {
+  let orgId: string;
+  let isDefaultOrg: boolean;
+  try {
+    ({ orgId, isDefaultOrg } = await requireOrgEditor());
+  } catch (error) {
+    return handleAuthError(error);
+  }
+
   try {
     const { registrationId, fileId } = await params;
     await connectDB();
 
-    const registration = await Registration.findOne({
-      $or: [
-        { registrationId },
-        { _id: registrationId.match(/^[0-9a-fA-F]{24}$/) ? registrationId : null },
-      ],
-    }).lean();
+    const registration = await Registration.findOne(
+      withOrgScope(
+        {
+          $or: [
+            { registrationId },
+            { _id: registrationId.match(/^[0-9a-fA-F]{24}$/) ? registrationId : null },
+          ],
+        },
+        orgId,
+        isDefaultOrg
+      )
+    ).lean();
 
     if (!registration) {
       return NextResponse.json({ error: 'Registration not found' }, { status: 404 });
@@ -34,7 +50,7 @@ export async function GET(
       );
     }
 
-    const driveFile = await getFileStreamFromDrive(file.driveFileId);
+    const driveFile = await getFileStreamFromDrive(file.driveFileId, orgId);
 
     // Convert Node Readable stream to Web ReadableStream for Next.js response
     const webStream = new ReadableStream({

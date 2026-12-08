@@ -1,14 +1,8 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
-
-export type CampaignStatus =
-  | 'DRAFT'
-  | 'QUEUED'
-  | 'SENDING'
-  | 'SENT'
-  | 'PARTIALLY_SENT'
-  | 'FAILED';
+import { CampaignStatus } from '@/types';
 
 export interface IEmailCampaignDocument extends Document {
+  orgId?: string;
   subject: string;
   body: string;
   bannerImageUrl?: string;
@@ -42,6 +36,10 @@ const ErrorDetailSchema = new Schema(
 
 const EmailCampaignSchema = new Schema<IEmailCampaignDocument>(
   {
+    orgId: {
+      type: String,
+      index: true,
+    },
     subject: {
       type: String,
       required: true,

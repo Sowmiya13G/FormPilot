@@ -2,6 +2,9 @@ import { google } from 'googleapis';
 import connectDB from '@/lib/db/mongoose';
 import Integration from '@/models/Integration';
 import { encrypt, decrypt } from '@/lib/crypto/encryption';
+import { getEnv } from '@/config/env';
+import { findGoogleIntegration } from '@/lib/google/integration';
+import { safeGoogleErrorMessage } from '@/lib/google/errors';
 
 export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/spreadsheets',
@@ -15,11 +18,18 @@ export const GOOGLE_SCOPES = [
  * Returns a configured Google OAuth2 Client instance
  */
 export function createOAuth2Client() {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const env = getEnv();
+  const clientId = env.GOOGLE_CLIENT_ID || env.AUTH_GOOGLE_ID;
+  const clientSecret = env.GOOGLE_CLIENT_SECRET || env.AUTH_GOOGLE_SECRET;
   const redirectUri =
-    process.env.GOOGLE_REDIRECT_URI ||
-    `${process.env.NEXTAUTH_URL || 'http://localhost:3000'}/api/integrations/google/callback`;
+    env.GOOGLE_REDIRECT_URI ||
+    `${env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/integrations/google/callback`;
+
+  if (!clientId || !clientSecret) {
+    throw new Error(
+      'Google OAuth credentials are not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.'
+    );
+  }
 
   return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
 }
@@ -41,7 +51,7 @@ export function getGoogleAuthUrl(state?: string): string {
 /**
  * Exchange auth code for tokens and save into MongoDB Integration collection
  */
-export async function handleGoogleOAuthCallback(code: string) {
+export async function handleGoogleOAuthCallback(code: string, orgId?: string) {
   const oauth2Client = createOAuth2Client();
   const { tokens } = await oauth2Client.getToken(code);
   oauth2Client.setCredentials(tokens);
@@ -53,33 +63,46 @@ export async function handleGoogleOAuthCallback(code: string) {
 
   await connectDB();
 
+  const existing = await findGoogleIntegration(orgId);
+  const previousRefreshToken = existing?.encryptedTokens?.refreshToken;
+
+  if (!tokens.refresh_token && !previousRefreshToken) {
+    throw new Error(
+      'Google did not return a refresh token. Remove FormPilot from your Google account permissions and reconnect to grant offline access.'
+    );
+  }
+
   const encryptedTokens = {
     accessToken: tokens.access_token ? encrypt(tokens.access_token) : undefined,
-    refreshToken: tokens.refresh_token ? encrypt(tokens.refresh_token) : undefined,
+    refreshToken: tokens.refresh_token
+      ? encrypt(tokens.refresh_token)
+      : previousRefreshToken,
     idToken: tokens.id_token ? encrypt(tokens.id_token) : undefined,
     tokenType: tokens.token_type || 'Bearer',
     expiryDate: tokens.expiry_date || undefined,
   };
 
-  const integration = await Integration.findOneAndUpdate(
-    { provider: 'GOOGLE_WORKSPACE' },
-    {
-      $set: {
-        provider: 'GOOGLE_WORKSPACE',
-        ownerEmail,
-        encryptedTokens,
-        scopes: GOOGLE_SCOPES,
-        status: 'CONNECTED',
-        lastTestedAt: new Date(),
-        lastTestResult: {
-          success: true,
-          message: `Connected successfully as ${ownerEmail}`,
-        },
-      },
+  const payload = {
+    orgId,
+    provider: 'GOOGLE_WORKSPACE' as const,
+    ownerEmail,
+    encryptedTokens,
+    scopes: GOOGLE_SCOPES,
+    status: 'CONNECTED' as const,
+    lastTestedAt: new Date(),
+    lastTestResult: {
+      success: true,
+      message: `Connected successfully as ${ownerEmail}`,
     },
-    { upsert: true, new: true }
-  );
+  };
 
+  if (existing) {
+    Object.assign(existing, payload);
+    await existing.save();
+    return { integration: existing, ownerEmail };
+  }
+
+  const integration = await Integration.create(payload);
   return { integration, ownerEmail };
 }
 
@@ -87,14 +110,13 @@ export async function handleGoogleOAuthCallback(code: string) {
  * Returns an authenticated OAuth2 client with auto-refresh configured
  */
 export async function getAuthenticatedGoogleClient(
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _serviceName?: 'drive' | 'sheets' | 'gmail'
+  _serviceName?: 'drive' | 'sheets' | 'gmail',
+  orgId?: string
 ) {
   const oauth2Client = createOAuth2Client();
 
-  // 1. Try loading credentials from database
-  await connectDB();
-  const integration = await Integration.findOne({ provider: 'GOOGLE_WORKSPACE' });
+  // 1. Try loading credentials from database for this organization
+  const integration = await findGoogleIntegration(orgId);
 
   let refreshToken: string | undefined;
   let accessToken: string | undefined;
@@ -137,13 +159,17 @@ export async function getAuthenticatedGoogleClient(
           updateFields['encryptedTokens.refreshToken'] = encrypt(newTokens.refresh_token);
         }
 
-        await Integration.updateOne(
-          { provider: 'GOOGLE_WORKSPACE' },
-          { $set: updateFields }
-        );
+        const filter = integration?._id
+          ? { _id: integration._id }
+          : { provider: 'GOOGLE_WORKSPACE' as const, ...(orgId ? { orgId } : {}) };
+
+        await Integration.updateOne(filter, { $set: updateFields });
       }
     } catch (err) {
-      console.error('Failed to update refreshed Google tokens in database:', err);
+      console.error(
+        'Failed to update refreshed Google tokens in database:',
+        safeGoogleErrorMessage(err, 'Unknown token refresh persistence error')
+      );
     }
   });
 

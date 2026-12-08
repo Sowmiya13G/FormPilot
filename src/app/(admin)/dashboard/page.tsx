@@ -12,14 +12,76 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
+import connectDB from '@/lib/db/mongoose';
+import RegistrationTemplate from '@/models/RegistrationTemplate';
+import Registration from '@/models/Registration';
+import EmailCampaign from '@/models/EmailCampaign';
+import { requireOrgContext, withOrgScope } from '@/lib/org/context';
+
+interface DashboardCounts {
+  totalTemplates: number;
+  publishedTemplates: number;
+  totalRegistrations: number;
+  totalCampaigns: number;
+}
+
+async function loadDashboardCounts(
+  orgId: string,
+  isDefaultOrg: boolean
+): Promise<DashboardCounts | null> {
+  try {
+    await connectDB();
+    const [totalTemplates, publishedTemplates, totalRegistrations, totalCampaigns] =
+      await Promise.all([
+        RegistrationTemplate.countDocuments(withOrgScope({}, orgId, isDefaultOrg)),
+        RegistrationTemplate.countDocuments(
+          withOrgScope({ status: 'PUBLISHED' }, orgId, isDefaultOrg)
+        ),
+        Registration.countDocuments(withOrgScope({}, orgId, isDefaultOrg)),
+        EmailCampaign.countDocuments(withOrgScope({}, orgId, isDefaultOrg)),
+      ]);
+
+    return { totalTemplates, publishedTemplates, totalRegistrations, totalCampaigns };
+  } catch (error) {
+    console.error('Failed to load dashboard counts:', error);
+    return null;
+  }
+}
 
 export default async function DashboardPage() {
-  // Initial placeholder KPI values (will be hydrated from database in later phases)
+  const { orgId, isDefaultOrg } = await requireOrgContext();
+  const counts = await loadDashboardCounts(orgId, isDefaultOrg);
+  const unavailable = '—';
+
   const stats = [
-    { name: 'Total Templates', value: '1', icon: FileText, change: 'Wonderla ready', color: 'text-blue-600' },
-    { name: 'Published Templates', value: '1', icon: CheckCircle2, change: 'Live for export', color: 'text-emerald-600' },
-    { name: 'Total Registrations', value: '0', icon: ClipboardList, change: 'Across all events', color: 'text-purple-600' },
-    { name: 'Email Campaigns', value: '0', icon: Mail, change: 'Dispatched via Gmail', color: 'text-amber-600' },
+    {
+      name: 'Total Templates',
+      value: counts ? String(counts.totalTemplates) : unavailable,
+      icon: FileText,
+      change: counts ? 'Across all events' : 'Data unavailable',
+      color: 'text-blue-600',
+    },
+    {
+      name: 'Published Templates',
+      value: counts ? String(counts.publishedTemplates) : unavailable,
+      icon: CheckCircle2,
+      change: counts ? 'Live for export' : 'Data unavailable',
+      color: 'text-emerald-600',
+    },
+    {
+      name: 'Total Registrations',
+      value: counts ? String(counts.totalRegistrations) : unavailable,
+      icon: ClipboardList,
+      change: counts ? 'Across all events' : 'Data unavailable',
+      color: 'text-purple-600',
+    },
+    {
+      name: 'Email Campaigns',
+      value: counts ? String(counts.totalCampaigns) : unavailable,
+      icon: Mail,
+      change: counts ? 'Dispatched via Gmail' : 'Data unavailable',
+      color: 'text-amber-600',
+    },
   ];
 
   return (

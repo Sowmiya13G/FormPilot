@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db/mongoose';
 import Registration from '@/models/Registration';
+import { handleAuthError } from '@/lib/auth/permissions';
+import { requireOrgContext, withOrgScope } from '@/lib/org/context';
 
 export async function GET(request: NextRequest) {
+  let orgId: string;
+  let isDefaultOrg: boolean;
+  try {
+    ({ orgId, isDefaultOrg } = await requireOrgContext());
+  } catch (error) {
+    return handleAuthError(error);
+  }
+
   try {
     await connectDB();
 
@@ -46,14 +56,15 @@ export async function GET(request: NextRequest) {
     }
 
     const skip = (page - 1) * limit;
+    const scopedFilter = withOrgScope(filter, orgId, isDefaultOrg);
 
     const [registrations, total] = await Promise.all([
-      Registration.find(filter)
+      Registration.find(scopedFilter)
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
         .lean(),
-      Registration.countDocuments(filter),
+      Registration.countDocuments(scopedFilter),
     ]);
 
     return NextResponse.json({

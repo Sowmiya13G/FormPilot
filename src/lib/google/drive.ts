@@ -1,14 +1,14 @@
 import { Readable } from 'stream';
 import { google } from 'googleapis';
 import { getAuthenticatedGoogleClient } from '@/lib/google/auth';
-import connectDB from '@/lib/db/mongoose';
-import Integration from '@/models/Integration';
+import { findGoogleIntegration } from '@/lib/google/integration';
+import { safeGoogleErrorMessage } from '@/lib/google/errors';
 
 /**
  * Returns an authenticated Google Drive API client
  */
-export async function getDriveClient() {
-  const auth = await getAuthenticatedGoogleClient('drive');
+export async function getDriveClient(orgId?: string) {
+  const auth = await getAuthenticatedGoogleClient('drive', orgId);
   return google.drive({ version: 'v3', auth });
 }
 
@@ -17,15 +17,15 @@ export async function getDriveClient() {
  */
 export async function ensureEventFolder(
   eventName: string,
-  parentFolderId?: string
+  parentFolderId?: string,
+  orgId?: string
 ): Promise<string> {
-  const drive = await getDriveClient();
+  const drive = await getDriveClient(orgId);
 
   // If no parentFolderId passed, lookup root folder from Integration config or env
   let parent = parentFolderId;
   if (!parent) {
-    await connectDB();
-    const integration = await Integration.findOne({ provider: 'GOOGLE_WORKSPACE' });
+    const integration = await findGoogleIntegration(orgId);
     parent = integration?.config?.rootDriveFolderId || process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID;
   }
 
@@ -72,6 +72,7 @@ export interface UploadFileOptions {
   filename: string;
   mimeType: string;
   folderId?: string;
+  orgId?: string;
 }
 
 export interface UploadedDriveFileResult {
@@ -88,7 +89,7 @@ export async function uploadFileToDrive(
   fileBuffer: Buffer,
   options: UploadFileOptions
 ): Promise<UploadedDriveFileResult> {
-  const drive = await getDriveClient();
+  const drive = await getDriveClient(options.orgId);
 
   const fileMetadata: { name: string; parents?: string[] } = {
     name: options.filename,
@@ -124,8 +125,8 @@ export async function uploadFileToDrive(
 /**
  * Streams a private file from Google Drive for authenticated admin viewing
  */
-export async function getFileStreamFromDrive(driveFileId: string) {
-  const drive = await getDriveClient();
+export async function getFileStreamFromDrive(driveFileId: string, orgId?: string) {
+  const drive = await getDriveClient(orgId);
 
   // 1. Get file metadata
   const meta = await drive.files.get({
@@ -150,13 +151,13 @@ export async function getFileStreamFromDrive(driveFileId: string) {
 /**
  * Test connectivity to Google Drive API
  */
-export async function testDriveConnection(): Promise<{
+export async function testDriveConnection(orgId?: string): Promise<{
   success: boolean;
   message: string;
   email?: string;
 }> {
   try {
-    const drive = await getDriveClient();
+    const drive = await getDriveClient(orgId);
     const about = await drive.about.get({ fields: 'user' });
 
     return {
@@ -167,7 +168,7 @@ export async function testDriveConnection(): Promise<{
   } catch (err) {
     return {
       success: false,
-      message: err instanceof Error ? err.message : 'Google Drive API test failed',
+      message: safeGoogleErrorMessage(err, 'Google Drive API test failed'),
     };
   }
 }
@@ -175,8 +176,8 @@ export async function testDriveConnection(): Promise<{
 /**
  * List folders in Google Drive for administrative picker
  */
-export async function listDriveFolders(parentFolderId?: string) {
-  const drive = await getDriveClient();
+export async function listDriveFolders(parentFolderId?: string, orgId?: string) {
+  const drive = await getDriveClient(orgId);
   let query = "mimeType = 'application/vnd.google-apps.folder' and trashed = false";
   if (parentFolderId) {
     query += ` and '${parentFolderId}' in parents`;

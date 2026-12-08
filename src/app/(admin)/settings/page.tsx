@@ -1,40 +1,13 @@
 import React, { Suspense } from 'react';
-import connectDB from '@/lib/db/mongoose';
-import SystemSetting from '@/models/SystemSetting';
-import Integration from '@/models/Integration';
-import AuditLog, { IAuditLogDocument } from '@/models/AuditLog';
-import SettingsClient from './SettingsClient';
+import SettingsClient from '@/features/settings/SettingsClient';
+import { loadSettingsData } from '@/features/settings/server';
 
 async function SettingsDataLoader() {
-  await connectDB();
-
-  const [settingsList, rawIntegration, rawAuditLogs] = await Promise.all([
-    SystemSetting.find({}).lean(),
-    Integration.findOne({ provider: 'GOOGLE_WORKSPACE' }).lean(),
-    AuditLog.find({}).sort({ timestamp: -1 }).limit(50).lean(),
-  ]);
-
-  const settingsMap: Record<string, unknown> = {};
-  for (const item of settingsList) {
-    settingsMap[item.key] = item.value;
-  }
-
-  const integration = rawIntegration
-    ? {
-        provider: rawIntegration.provider,
-        ownerEmail: rawIntegration.ownerEmail,
-        status: rawIntegration.status,
-        lastTestedAt: rawIntegration.lastTestedAt?.toISOString(),
-        lastTestResult: rawIntegration.lastTestResult,
-        config: rawIntegration.config,
-      }
-    : null;
-
-  const auditLogs: IAuditLogDocument[] = JSON.parse(JSON.stringify(rawAuditLogs));
+  const { settings, integration, auditLogs } = await loadSettingsData();
 
   return (
     <SettingsClient
-      initialSettings={settingsMap}
+      initialSettings={settings}
       initialIntegration={integration}
       initialAuditLogs={auditLogs}
     />

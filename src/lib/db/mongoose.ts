@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { isLocalMode } from './config';
+import { assertRuntimeEnv } from '@/config/env';
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/formpilot_db';
 
@@ -24,6 +25,9 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   if (isLocalMode()) {
     return mongoose;
   }
+
+  // Fail closed on missing production configuration before connecting.
+  assertRuntimeEnv();
 
   if (cached.conn) {
     return cached.conn;

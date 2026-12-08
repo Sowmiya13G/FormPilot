@@ -5,8 +5,6 @@ import {
   Mail,
   Send,
   Eye,
-  CheckCircle2,
-  AlertCircle,
   Clock,
   Sparkles,
   ExternalLink,
@@ -14,13 +12,21 @@ import {
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
-import { IRegistrationTemplate } from '@/types';
-import { IEmailCampaignDocument } from '@/models/EmailCampaign';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
+import Textarea from '@/components/ui/Textarea';
+import { IEmailCampaign, IRegistrationTemplate } from '@/types';
 import { useToast } from '@/context/ToastContext';
+import {
+  createCampaign,
+  fetchCampaigns,
+  sendCampaign,
+  sendTestEmail,
+} from './api';
 
 interface EmailComposerClientProps {
   templates: IRegistrationTemplate[];
-  initialCampaigns: IEmailCampaignDocument[];
+  initialCampaigns: IEmailCampaign[];
   siteUrl: string;
 }
 
@@ -48,18 +54,12 @@ export function EmailComposerClient({
   const [recipientsText, setRecipientsText] = useState('');
   const [testEmail, setTestEmail] = useState('admin@wonderla.com');
 
-  const [campaigns, setCampaigns] = useState<IEmailCampaignDocument[]>(initialCampaigns);
+  const [campaigns, setCampaigns] = useState<IEmailCampaign[]>(initialCampaigns);
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [isDispatching, setIsDispatching] = useState(false);
-  const [notification, setNotification] = useState<{
-    type: 'success' | 'error';
-    message: string;
-  } | null>(null);
 
   const showNotification = (type: 'success' | 'error', message: string) => {
     toast[type](message);
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 5000);
   };
 
   const handleTemplateSelect = (templateId: string) => {
@@ -88,21 +88,14 @@ export function EmailComposerClient({
 
     setIsSendingTest(true);
     try {
-      const res = await fetch('/api/email/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          testEmail,
-          subject,
-          body,
-          registrationUrl,
-          bannerImageUrl,
-          fallbackText,
-        }),
+      const data = await sendTestEmail({
+        testEmail,
+        subject,
+        body,
+        registrationUrl,
+        bannerImageUrl,
+        fallbackText,
       });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
 
       showNotification('success', data.message || `Test email dispatched to ${testEmail}`);
     } catch (err) {
@@ -124,42 +117,23 @@ export function EmailComposerClient({
 
     setIsDispatching(true);
     try {
-      // 1. Create campaign draft
-      const draftRes = await fetch('/api/email/campaigns', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subject,
-          body,
-          registrationUrl,
-          bannerImageUrl,
-          fallbackText,
-          recipients: parsedRecipients,
-        }),
+      const campaignId = await createCampaign({
+        subject,
+        body,
+        registrationUrl,
+        bannerImageUrl,
+        fallbackText,
+        recipients: parsedRecipients,
       });
-      const draftData = await draftRes.json();
-      if (!draftRes.ok) throw new Error(draftData.error);
 
-      const campaignId = draftData.campaign._id;
-
-      // 2. Trigger send
-      const sendRes = await fetch(`/api/email/campaigns/${campaignId}/send`, {
-        method: 'POST',
-      });
-      const sendData = await sendRes.json();
-      if (!sendRes.ok) throw new Error(sendData.error);
+      const sendData = await sendCampaign(campaignId);
 
       showNotification(
         'success',
         `Campaign dispatched! Sent: ${sendData.sentCount}, Failed: ${sendData.failedCount}`
       );
 
-      // Refresh campaign history
-      const listRes = await fetch('/api/email/campaigns');
-      const listData = await listRes.json();
-      if (listData.campaigns) {
-        setCampaigns(listData.campaigns);
-      }
+      setCampaigns(await fetchCampaigns());
     } catch (err) {
       showNotification(
         'error',
@@ -195,91 +169,65 @@ export function EmailComposerClient({
             </h3>
 
             {/* Template Selector */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Link to Event Template
-              </label>
-              <select
-                value={selectedTemplateId}
-                onChange={(e) => handleTemplateSelect(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white"
-              >
-                {templates.map((t) => (
-                  <option key={t._id} value={t._id}>
-                    {t.eventName} ({t.slug})
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Select
+              label="Link to Event Template"
+              value={selectedTemplateId}
+              onChange={(e) => handleTemplateSelect(e.target.value)}
+            >
+              {templates.map((t) => (
+                <option key={t._id} value={t._id}>
+                  {t.eventName} ({t.slug})
+                </option>
+              ))}
+            </Select>
 
             {/* Email Subject */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Subject Line <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="e.g. Wonderla BANDHAN 13.2 - Complete Your Registration"
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white font-medium"
-              />
-            </div>
+            <Input
+              label="Subject Line"
+              required
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="e.g. Wonderla BANDHAN 13.2 - Complete Your Registration"
+              className="font-medium"
+            />
 
             {/* Registration Destination URL */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Registration Landing Page URL <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="url"
-                value={registrationUrl}
-                onChange={(e) => setRegistrationUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-white"
-              />
-            </div>
+            <Input
+              label="Registration Landing Page URL"
+              required
+              type="url"
+              value={registrationUrl}
+              onChange={(e) => setRegistrationUrl(e.target.value)}
+              placeholder="https://..."
+              className="font-mono"
+            />
 
             {/* Banner Image URL */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Banner Image URL (Clickable Header)
-              </label>
-              <input
-                type="url"
-                value={bannerImageUrl}
-                onChange={(e) => setBannerImageUrl(e.target.value)}
-                placeholder="https://images.unsplash.com/..."
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white"
-              />
-            </div>
+            <Input
+              label="Banner Image URL (Clickable Header)"
+              type="url"
+              value={bannerImageUrl}
+              onChange={(e) => setBannerImageUrl(e.target.value)}
+              placeholder="https://images.unsplash.com/..."
+            />
 
             {/* Fallback Alt Text */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Banner Fallback Alt Text
-              </label>
-              <input
-                type="text"
-                value={fallbackText}
-                onChange={(e) => setFallbackText(e.target.value)}
-                placeholder="Register for Wonderla Event"
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white"
-              />
-            </div>
+            <Input
+              label="Banner Fallback Alt Text"
+              value={fallbackText}
+              onChange={(e) => setFallbackText(e.target.value)}
+              placeholder="Register for Wonderla Event"
+            />
 
             {/* Body */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Email Body Text <span className="text-rose-500">*</span>
-              </label>
-              <textarea
-                rows={7}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white leading-relaxed"
-              />
-            </div>
+            <Textarea
+              label="Email Body Text"
+              required
+              rows={7}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              className="leading-relaxed"
+            />
 
             {/* Recipients */}
             <div className="space-y-1.5">
@@ -291,12 +239,13 @@ export function EmailComposerClient({
                   {parsedRecipients.length} valid recipients
                 </Badge>
               </div>
-              <textarea
+              <Textarea
                 rows={4}
                 value={recipientsText}
                 onChange={(e) => setRecipientsText(e.target.value)}
                 placeholder="Paste emails separated by commas, spaces, or newlines..."
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-mono text-slate-900 dark:text-white"
+                aria-label="Recipients list"
+                className="text-xs font-mono"
               />
               <p className="text-[11px] text-slate-400">
                 Emails are transmitted individually so attendees never see other recipients in the headers.
@@ -309,12 +258,14 @@ export function EmailComposerClient({
                 Send Test Email
               </span>
               <div className="flex items-center gap-2">
-                <input
+                <Input
                   type="email"
                   value={testEmail}
                   onChange={(e) => setTestEmail(e.target.value)}
                   placeholder="admin@wonderla.com"
-                  className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-white"
+                  aria-label="Test email address"
+                  containerClassName="flex-1"
+                  className="px-3 py-1.5 text-xs"
                 />
                 <Button
                   variant="outline"

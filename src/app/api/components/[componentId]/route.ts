@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db/mongoose';
 import Component from '@/models/Component';
-import { requireEditor, requireAdmin, handleAuthError } from '@/lib/auth/permissions';
+import { handleAuthError } from '@/lib/auth/permissions';
+import { requireOrgContext, requireOrgEditor, requireOrgAdmin, withOrgScope } from '@/lib/org/context';
 import { updateComponentSchema } from '@/lib/validations/component';
 import { logAudit } from '@/lib/audit';
 import mongoose from 'mongoose';
@@ -14,12 +15,13 @@ interface RouteParams {
 
 export async function GET(req: NextRequest, { params }: RouteParams) {
   try {
+    const { orgId, isDefaultOrg } = await requireOrgContext();
     await connectToDatabase();
     const { componentId } = await params;
 
     const isObjectId = mongoose.Types.ObjectId.isValid(componentId);
     const component = await Component.findOne(
-      isObjectId ? { _id: componentId } : { key: componentId }
+      withOrgScope(isObjectId ? { _id: componentId } : { key: componentId }, orgId, isDefaultOrg)
     ).lean();
 
     if (!component) {
@@ -40,7 +42,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
 
 export async function PATCH(req: NextRequest, { params }: RouteParams) {
   try {
-    const editor = await requireEditor();
+    const { user: editor, orgId, isDefaultOrg } = await requireOrgEditor();
     const { componentId } = await params;
     await connectToDatabase();
 
@@ -60,7 +62,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
     const isObjectId = mongoose.Types.ObjectId.isValid(componentId);
     const component = await Component.findOne(
-      isObjectId ? { _id: componentId } : { key: componentId }
+      withOrgScope(isObjectId ? { _id: componentId } : { key: componentId }, orgId, isDefaultOrg)
     );
 
     if (!component) {
@@ -84,6 +86,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     await component.save();
 
     await logAudit({
+      orgId,
       actor: editor.email,
       action: 'COMPONENT_UPDATED',
       resourceType: 'Component',
@@ -110,13 +113,13 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   try {
-    const admin = await requireAdmin();
+    const { user: admin, orgId, isDefaultOrg } = await requireOrgAdmin();
     const { componentId } = await params;
     await connectToDatabase();
 
     const isObjectId = mongoose.Types.ObjectId.isValid(componentId);
     const component = await Component.findOne(
-      isObjectId ? { _id: componentId } : { key: componentId }
+      withOrgScope(isObjectId ? { _id: componentId } : { key: componentId }, orgId, isDefaultOrg)
     );
 
     if (!component) {
@@ -131,6 +134,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     await component.save();
 
     await logAudit({
+      orgId,
       actor: admin.email,
       action: 'COMPONENT_DEACTIVATED',
       resourceType: 'Component',

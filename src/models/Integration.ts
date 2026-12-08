@@ -1,17 +1,8 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
-
-export type IntegrationProvider = 'GOOGLE_WORKSPACE' | 'SMTP';
-export type IntegrationStatus = 'CONNECTED' | 'DISCONNECTED' | 'ERROR';
-
-export interface IEncryptedTokens {
-  accessToken?: string;
-  refreshToken?: string;
-  idToken?: string;
-  tokenType?: string;
-  expiryDate?: number;
-}
+import { IntegrationProvider, IntegrationStatus, IEncryptedTokens } from '@/types';
 
 export interface IIntegrationDocument extends Document {
+  orgId?: string;
   provider: IntegrationProvider;
   ownerEmail?: string;
   encryptedTokens: IEncryptedTokens;
@@ -38,10 +29,14 @@ export interface IIntegrationDocument extends Document {
 
 const IntegrationSchema = new Schema<IIntegrationDocument>(
   {
+    orgId: {
+      type: String,
+      index: true,
+    },
     provider: {
       type: String,
       required: true,
-      unique: true,
+      index: true,
       enum: ['GOOGLE_WORKSPACE', 'SMTP'],
       default: 'GOOGLE_WORKSPACE',
     },
@@ -89,6 +84,8 @@ const IntegrationSchema = new Schema<IIntegrationDocument>(
     timestamps: true,
   }
 );
+
+IntegrationSchema.index({ orgId: 1, provider: 1 }, { unique: true });
 
 import { createModelProxy } from '@/lib/db/model-proxy';
 

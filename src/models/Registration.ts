@@ -2,6 +2,7 @@ import mongoose, { Schema, Document, Model } from 'mongoose';
 import { RegistrationStatus, SyncStatus, ITicketSummary, IRegistrationFile, IIntegrationError } from '@/types';
 
 export interface IRegistrationDocument extends Document {
+  orgId?: string;
   registrationId: string;
   templateId: mongoose.Types.ObjectId;
   templateVersion: number;
@@ -59,6 +60,10 @@ const TicketSummarySchema = new Schema<ITicketSummary>(
 
 const RegistrationSchema = new Schema<IRegistrationDocument>(
   {
+    orgId: {
+      type: String,
+      index: true,
+    },
     registrationId: {
       type: String,
       required: true,

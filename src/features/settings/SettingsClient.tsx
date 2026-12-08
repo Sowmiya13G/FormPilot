@@ -4,11 +4,9 @@ import React, { useState } from 'react';
 import {
   Settings as SettingsIcon,
   HardDrive,
-  Table,
+  Table as TableIcon,
   Mail,
   ShieldCheck,
-  CheckCircle2,
-  AlertCircle,
   Save,
   Activity,
   Key,
@@ -18,8 +16,19 @@ import {
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
+import Input from '@/components/ui/Input';
+import Textarea from '@/components/ui/Textarea';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@/components/ui/Table';
 import { IAuditLogDocument } from '@/models/AuditLog';
 import { useToast } from '@/context/ToastContext';
+import { runIntegrationTest, saveSettings } from './api';
 
 interface SettingsClientProps {
   initialSettings: Record<string, unknown>;
@@ -84,36 +93,19 @@ export function SettingsClient({
   );
 
   // Testing & Notification state
-  const [testResults, setTestResults] = useState<Record<string, { success: boolean; message: string }>>({});
   const [testingService, setTestingService] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [notification, setNotification] = useState<{
-    type: 'success' | 'error';
-    message: string;
-  } | null>(null);
 
   const showNotification = (type: 'success' | 'error', message: string) => {
     toast[type](message);
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 5000);
   };
 
   const handleTestService = async (service: 'drive' | 'sheets' | 'gmail' | 'all') => {
     setTestingService(service);
     try {
-      const res = await fetch(`/api/integrations/google/test?service=${service}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spreadsheetId: defaultSpreadsheetId }),
-      });
-      const data = await res.json();
+      const data = await runIntegrationTest(service, defaultSpreadsheetId);
 
       if (service === 'all') {
-        setTestResults({
-          drive: data.services?.drive || { success: false, message: 'Test failed' },
-          sheets: data.services?.sheets || { success: false, message: 'Test failed' },
-          gmail: data.services?.gmail || { success: false, message: 'Test failed' },
-        });
         showNotification(
           data.success ? 'success' : 'error',
           data.success
@@ -121,11 +113,10 @@ export function SettingsClient({
             : 'One or more Google Workspace services encountered an error.'
         );
       } else {
-        setTestResults((prev) => ({
-          ...prev,
-          [service]: data,
-        }));
-        showNotification(data.success ? 'success' : 'error', data.message);
+        showNotification(
+          data.success ? 'success' : 'error',
+          data.message || 'Diagnostic test completed'
+        );
       }
 
       // Update integration state if returned
@@ -146,26 +137,19 @@ export function SettingsClient({
   const handleSaveSettings = async () => {
     setIsSaving(true);
     try {
-      const res = await fetch('/api/settings', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          settings: {
-            PUBLIC_API_URL: publicApiUrl,
-            UPLOAD_MAX_MB: uploadMaxMb,
-            ALLOWED_FILE_TYPES: allowedFileTypes,
-            EMAIL_SIGNATURE: emailSignature,
-          },
-          googleConfig: {
-            rootDriveFolderId,
-            defaultSpreadsheetId,
-            defaultSenderEmail,
-          },
-        }),
+      await saveSettings({
+        settings: {
+          PUBLIC_API_URL: publicApiUrl,
+          UPLOAD_MAX_MB: uploadMaxMb,
+          ALLOWED_FILE_TYPES: allowedFileTypes,
+          EMAIL_SIGNATURE: emailSignature,
+        },
+        googleConfig: {
+          rootDriveFolderId,
+          defaultSpreadsheetId,
+          defaultSenderEmail,
+        },
       });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
 
       showNotification('success', 'Configuration settings saved successfully.');
     } catch (err) {
@@ -301,21 +285,14 @@ export function SettingsClient({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                    Root Drive Folder ID
-                  </label>
-                  <input
-                    type="text"
-                    value={rootDriveFolderId}
-                    onChange={(e) => setRootDriveFolderId(e.target.value)}
-                    placeholder="e.g. 1a2B3c4D5e6F7g8H9i0J"
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-mono text-slate-900 dark:text-white"
-                  />
-                  <span className="text-[11px] text-slate-400 block">
-                    Event folders will be created inside this folder.
-                  </span>
-                </div>
+                <Input
+                  label="Root Drive Folder ID"
+                  value={rootDriveFolderId}
+                  onChange={(e) => setRootDriveFolderId(e.target.value)}
+                  placeholder="e.g. 1a2B3c4D5e6F7g8H9i0J"
+                  hint="Event folders will be created inside this folder."
+                  className="px-3 py-1.5 text-xs font-mono"
+                />
 
               </div>
 
@@ -335,26 +312,19 @@ export function SettingsClient({
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <Table className="w-4 h-4 text-emerald-600" />
+                    <TableIcon className="w-4 h-4 text-emerald-600" />
                     <h4 className="text-sm font-bold text-slate-900 dark:text-white">Google Sheets</h4>
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                    Default Spreadsheet ID
-                  </label>
-                  <input
-                    type="text"
-                    value={defaultSpreadsheetId}
-                    onChange={(e) => setDefaultSpreadsheetId(e.target.value)}
-                    placeholder="e.g. 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs..."
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-mono text-slate-900 dark:text-white"
-                  />
-                  <span className="text-[11px] text-slate-400 block">
-                    Fallback sheet when templates do not specify one.
-                  </span>
-                </div>
+                <Input
+                  label="Default Spreadsheet ID"
+                  value={defaultSpreadsheetId}
+                  onChange={(e) => setDefaultSpreadsheetId(e.target.value)}
+                  placeholder="e.g. 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs..."
+                  hint="Fallback sheet when templates do not specify one."
+                  className="px-3 py-1.5 text-xs font-mono"
+                />
               </div>
 
               <Button
@@ -378,21 +348,15 @@ export function SettingsClient({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                    Default Sender Email
-                  </label>
-                  <input
-                    type="email"
-                    value={defaultSenderEmail}
-                    onChange={(e) => setDefaultSenderEmail(e.target.value)}
-                    placeholder="e.g. events@wonderla.com"
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-white"
-                  />
-                  <span className="text-[11px] text-slate-400 block">
-                    Campaigns will be sent via this authorized mailbox.
-                  </span>
-                </div>
+                <Input
+                  label="Default Sender Email"
+                  type="email"
+                  value={defaultSenderEmail}
+                  onChange={(e) => setDefaultSenderEmail(e.target.value)}
+                  placeholder="e.g. events@wonderla.com"
+                  hint="Campaigns will be sent via this authorized mailbox."
+                  className="px-3 py-1.5 text-xs"
+                />
               </div>
 
               <Button
@@ -413,63 +377,43 @@ export function SettingsClient({
       {activeTab === 'defaults' && (
         <Card className="p-6 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Public Platform API Base URL
-              </label>
-              <input
-                type="url"
-                value={publicApiUrl}
-                onChange={(e) => setPublicApiUrl(e.target.value)}
-                placeholder="http://localhost:3000"
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-white"
-              />
-              <span className="text-[11px] text-slate-400 block">
-                Embedded inside generated standalone HTML forms for submission dispatch.
-              </span>
-            </div>
+            <Input
+              label="Public Platform API Base URL"
+              type="url"
+              value={publicApiUrl}
+              onChange={(e) => setPublicApiUrl(e.target.value)}
+              placeholder="http://localhost:3000"
+              hint="Embedded inside generated standalone HTML forms for submission dispatch."
+              className="font-mono"
+            />
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Max Upload File Size (MB)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={uploadMaxMb}
-                onChange={(e) => setUploadMaxMb(Number(e.target.value))}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white"
-              />
-              <span className="text-[11px] text-slate-400 block">
-                Standard cap is 5 MB per document to prevent exceeding Google Drive limits.
-              </span>
-            </div>
+            <Input
+              label="Max Upload File Size (MB)"
+              type="number"
+              min={1}
+              max={50}
+              value={uploadMaxMb}
+              onChange={(e) => setUploadMaxMb(Number(e.target.value))}
+              hint="Standard cap is 5 MB per document to prevent exceeding Google Drive limits."
+            />
 
-            <div className="md:col-span-2 space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Allowed File MIME Types
-              </label>
-              <input
-                type="text"
-                value={allowedFileTypes}
-                onChange={(e) => setAllowedFileTypes(e.target.value)}
-                placeholder="image/jpeg, image/png, application/pdf"
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-white"
-              />
-            </div>
+            <Input
+              label="Allowed File MIME Types"
+              value={allowedFileTypes}
+              onChange={(e) => setAllowedFileTypes(e.target.value)}
+              placeholder="image/jpeg, image/png, application/pdf"
+              containerClassName="md:col-span-2"
+              className="font-mono"
+            />
 
-            <div className="md:col-span-2 space-y-1.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Global Email Campaign Signature (HTML)
-              </label>
-              <textarea
-                rows={4}
-                value={emailSignature}
-                onChange={(e) => setEmailSignature(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-white"
-              />
-            </div>
+            <Textarea
+              label="Global Email Campaign Signature (HTML)"
+              rows={4}
+              value={emailSignature}
+              onChange={(e) => setEmailSignature(e.target.value)}
+              containerClassName="md:col-span-2"
+              className="font-mono"
+            />
           </div>
 
           <div className="flex justify-end pt-4 border-t border-slate-100 dark:border-slate-800">
@@ -495,50 +439,48 @@ export function SettingsClient({
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 uppercase tracking-wider text-slate-400 font-semibold border-b border-slate-100 dark:border-slate-800">
-                <tr>
-                  <th className="px-4 py-3">Timestamp</th>
-                  <th className="px-4 py-3">Actor</th>
-                  <th className="px-4 py-3">Action</th>
-                  <th className="px-4 py-3">Resource</th>
-                  <th className="px-4 py-3">ID</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {initialAuditLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
-                      No audit events recorded yet.
-                    </td>
-                  </tr>
-                ) : (
-                  initialAuditLogs.map((log) => (
-                    <tr key={String(log._id)} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
-                      <td className="px-4 py-3 text-slate-400 whitespace-nowrap">
-                        {new Date(log.timestamp).toLocaleString('en-IN')}
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">
-                        {log.actor}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-bold text-blue-600">
-                          {log.action}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 uppercase text-[11px] text-slate-500 font-medium">
-                        {log.resourceType}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-slate-400">
-                        {log.resourceId}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Timestamp</TableHead>
+                <TableHead>Actor</TableHead>
+                <TableHead>Action</TableHead>
+                <TableHead>Resource</TableHead>
+                <TableHead>ID</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {initialAuditLogs.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-8 text-center text-slate-400">
+                    No audit events recorded yet.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                initialAuditLogs.map((log) => (
+                  <TableRow key={String(log._id)}>
+                    <TableCell className="whitespace-nowrap text-slate-400">
+                      {new Date(log.timestamp).toLocaleString('en-IN')}
+                    </TableCell>
+                    <TableCell className="font-semibold text-slate-900 dark:text-white">
+                      {log.actor}
+                    </TableCell>
+                    <TableCell>
+                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-600 dark:bg-slate-800">
+                        {log.action}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-[11px] font-medium uppercase text-slate-500">
+                      {log.resourceType}
+                    </TableCell>
+                    <TableCell className="font-mono text-[11px] text-slate-400">
+                      {log.resourceId}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
         </Card>
       )}
     </div>

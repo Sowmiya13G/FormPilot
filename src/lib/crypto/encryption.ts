@@ -1,13 +1,25 @@
 import crypto from 'crypto';
+import { getEnv } from '@/config/env';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 16;
+const DEV_FALLBACK_SECRET = 'wonderla-formpilot-secure-dev-secret-32b!';
 
 /**
- * Returns a 32-byte Buffer key from environment or fallback dev key
+ * Returns a 32-byte Buffer key from environment.
+ * Production fails closed when no encryption secret is configured.
  */
 function getEncryptionKey(): Buffer {
-  const secret = process.env.ENCRYPTION_SECRET || process.env.NEXTAUTH_SECRET || 'wonderla-formpilot-secure-dev-secret-32b!';
+  const env = getEnv();
+  const secret = env.ENCRYPTION_SECRET || env.NEXTAUTH_SECRET;
+
+  if (!secret) {
+    if (env.NODE_ENV === 'production') {
+      throw new Error('ENCRYPTION_SECRET is required in production for secure token storage.');
+    }
+    return crypto.createHash('sha256').update(DEV_FALLBACK_SECRET).digest();
+  }
+
   return crypto.createHash('sha256').update(secret).digest();
 }
 

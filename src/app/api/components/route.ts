@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db/mongoose';
 import Component from '@/models/Component';
-import { requireEditor, handleAuthError } from '@/lib/auth/permissions';
+import { handleAuthError } from '@/lib/auth/permissions';
+import { requireOrgContext, requireOrgEditor, withOrgScope } from '@/lib/org/context';
 import { componentSchema } from '@/lib/validations/component';
 import { logAudit } from '@/lib/audit';
 
 export async function GET(req: NextRequest) {
   try {
+    const { orgId, isDefaultOrg } = await requireOrgContext();
     await connectToDatabase();
 
     const { searchParams } = new URL(req.url);
@@ -38,7 +40,7 @@ export async function GET(req: NextRequest) {
       filter.active = active === 'true';
     }
 
-    const components = await Component.find(filter)
+    const components = await Component.find(withOrgScope(filter, orgId, isDefaultOrg))
       .sort({ category: 1, label: 1 })
       .lean();
 
@@ -53,7 +55,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const editor = await requireEditor();
+    const { user: editor, orgId, isDefaultOrg } = await requireOrgEditor();
     await connectToDatabase();
 
     const body = await req.json();
@@ -73,7 +75,7 @@ export async function POST(req: NextRequest) {
     const { key } = parsed.data;
 
     // Check duplicate key
-    const existing = await Component.findOne({ key });
+    const existing = await Component.findOne(withOrgScope({ key }, orgId, isDefaultOrg));
     if (existing) {
       return NextResponse.json(
         {
@@ -84,9 +86,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const newComponent = await Component.create(parsed.data);
+    const newComponent = await Component.create({ ...parsed.data, orgId });
 
     await logAudit({
+      orgId,
       actor: editor.email,
       action: 'COMPONENT_CREATED',
       resourceType: 'Component',

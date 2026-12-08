@@ -2,6 +2,7 @@ import connectToDatabase from '@/lib/db/mongoose';
 import AuditLog from '@/models/AuditLog';
 
 interface AuditLogOptions {
+  orgId?: string;
   actor: string;
   action: string;
   resourceType: string;

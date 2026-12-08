@@ -7,6 +7,7 @@ import { isOriginAllowed, getCorsHeaders, handleCorsPreflight } from '@/lib/secu
 import { validateRegistrationData } from '@/lib/validations/registration';
 import { uploadFileToDrive } from '@/lib/google/drive';
 import { syncRegistrationToSheet } from '@/lib/google/sheets';
+import { safeGoogleErrorMessage } from '@/lib/google/errors';
 import { IRegistrationTemplate } from '@/types';
 
 export async function OPTIONS(request: NextRequest) {
@@ -251,6 +252,7 @@ export async function POST(request: NextRequest) {
 
     // 8. Persist Initial Registration to MongoDB
     const registration = await Registration.create({
+      orgId: template.orgId,
       registrationId,
       templateId: template._id,
       templateVersion: template.version,
@@ -289,6 +291,7 @@ export async function POST(request: NextRequest) {
             filename,
             mimeType: rf.type,
             folderId: template.driveFolderId,
+            orgId: template.orgId,
           });
 
           uploadedFiles.push({
@@ -303,8 +306,7 @@ export async function POST(request: NextRequest) {
         registration.files = uploadedFiles;
         registration.driveSyncStatus = 'SYNCED';
       } catch (driveErr) {
-        const errMessage =
-          driveErr instanceof Error ? driveErr.message : 'Google Drive upload error';
+        const errMessage = safeGoogleErrorMessage(driveErr, 'Google Drive upload error');
         registration.driveSyncStatus = 'FAILED';
         registration.integrationErrors.push({
           service: 'DRIVE',
@@ -317,11 +319,13 @@ export async function POST(request: NextRequest) {
     // 10. Synchronize Entry to Google Sheets (Phase 9)
     try {
       const typedTemplate: IRegistrationTemplate = JSON.parse(JSON.stringify(template));
-      await syncRegistrationToSheet(typedTemplate, registration);
+      await syncRegistrationToSheet(typedTemplate, registration, template.orgId);
       registration.sheetsSyncStatus = 'SYNCED';
     } catch (sheetErr) {
-      const errMessage =
-        sheetErr instanceof Error ? sheetErr.message : 'Google Sheets synchronization error';
+      const errMessage = safeGoogleErrorMessage(
+        sheetErr,
+        'Google Sheets synchronization error'
+      );
       registration.sheetsSyncStatus = 'FAILED';
       registration.integrationErrors.push({
         service: 'SHEETS',

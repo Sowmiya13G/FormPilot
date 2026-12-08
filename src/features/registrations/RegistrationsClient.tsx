@@ -21,6 +21,7 @@ import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import { IRegistration, SyncStatus } from '@/types';
+import { fetchRegistrations as fetchRegistrationsPage } from './api';
 
 interface RegistrationsClientProps {
   initialRegistrations: IRegistration[];
@@ -47,19 +48,16 @@ export function RegistrationsClient({
   const fetchRegistrations = async (newPage: number) => {
     setIsLoading(true);
     try {
-      const params = new URLSearchParams();
-      params.set('page', String(newPage));
-      params.set('limit', '20');
-      if (search.trim()) params.set('search', search.trim());
-      if (selectedEvent !== 'All') params.set('eventName', selectedEvent);
-      if (selectedStatus !== 'All') params.set('status', selectedStatus);
-      if (selectedSheetsSync !== 'All') params.set('sheetsSyncStatus', selectedSheetsSync);
-
-      const res = await fetch(`/api/registrations?${params.toString()}`);
-      if (!res.ok) throw new Error('Failed to fetch registrations');
-      const data = await res.json();
-      setRegistrations(data.registrations || []);
-      setTotal(data.pagination?.total || 0);
+      const result = await fetchRegistrationsPage({
+        page: newPage,
+        limit: 20,
+        search: search.trim() || undefined,
+        eventName: selectedEvent !== 'All' ? selectedEvent : undefined,
+        status: selectedStatus !== 'All' ? selectedStatus : undefined,
+        sheetsSyncStatus: selectedSheetsSync !== 'All' ? selectedSheetsSync : undefined,
+      });
+      setRegistrations(result.registrations);
+      setTotal(result.total);
       setPage(newPage);
     } catch (err) {
       console.error(err);

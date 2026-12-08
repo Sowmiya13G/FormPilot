@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db/mongoose';
 import RegistrationTemplate from '@/models/RegistrationTemplate';
-import { requireEditor, handleAuthError } from '@/lib/auth/permissions';
+import { handleAuthError } from '@/lib/auth/permissions';
+import { requireOrgContext, requireOrgEditor, withOrgScope } from '@/lib/org/context';
 import { createTemplateSchema } from '@/lib/validations/template';
 import { logAudit } from '@/lib/audit';
 
 export async function GET(req: NextRequest) {
   try {
+    const { orgId, isDefaultOrg } = await requireOrgContext();
     await connectToDatabase();
 
     const { searchParams } = new URL(req.url);
@@ -28,7 +30,7 @@ export async function GET(req: NextRequest) {
       filter.status = status;
     }
 
-    const templates = await RegistrationTemplate.find(filter)
+    const templates = await RegistrationTemplate.find(withOrgScope(filter, orgId, isDefaultOrg))
       .sort({ updatedAt: -1 })
       .lean();
 
@@ -43,7 +45,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const editor = await requireEditor();
+    const { user: editor, orgId } = await requireOrgEditor();
     await connectToDatabase();
 
     const body = await req.json();
@@ -76,6 +78,7 @@ export async function POST(req: NextRequest) {
 
     const newTemplate = await RegistrationTemplate.create({
       ...parsed.data,
+      orgId,
       status: 'DRAFT',
       version: 1,
       createdBy: editor.email,
@@ -83,6 +86,7 @@ export async function POST(req: NextRequest) {
     });
 
     await logAudit({
+      orgId,
       actor: editor.email,
       action: 'TEMPLATE_CREATED',
       resourceType: 'RegistrationTemplate',

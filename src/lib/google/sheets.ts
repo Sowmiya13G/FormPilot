@@ -1,16 +1,16 @@
 import { google } from 'googleapis';
 import { getAuthenticatedGoogleClient } from '@/lib/google/auth';
+import { findGoogleIntegration } from '@/lib/google/integration';
+import { safeGoogleErrorMessage } from '@/lib/google/errors';
 import { sanitizeForSheet, formatPhoneForSheet } from '@/lib/security/sanitize-sheet';
-import connectDB from '@/lib/db/mongoose';
-import Integration from '@/models/Integration';
 import { IRegistrationTemplate } from '@/types';
 import { IRegistrationDocument } from '@/models/Registration';
 
 /**
  * Returns an authenticated Google Sheets API client
  */
-export async function getSheetsClient() {
-  const auth = await getAuthenticatedGoogleClient('sheets');
+export async function getSheetsClient(orgId?: string) {
+  const auth = await getAuthenticatedGoogleClient('sheets', orgId);
   return google.sheets({ version: 'v4', auth });
 }
 
@@ -19,9 +19,10 @@ export async function getSheetsClient() {
  */
 export async function fetchSheetHeaders(
   spreadsheetId: string,
-  sheetTabId: string = 'Registrations'
+  sheetTabId: string = 'Registrations',
+  orgId?: string
 ): Promise<string[]> {
-  const sheets = await getSheetsClient();
+  const sheets = await getSheetsClient(orgId);
   const safeTab = sheetTabId.includes(' ') ? `'${sheetTabId}'` : sheetTabId;
 
   try {
@@ -58,14 +59,15 @@ export async function fetchSheetHeaders(
  */
 export async function syncRegistrationToSheet(
   template: IRegistrationTemplate,
-  registration: IRegistrationDocument
+  registration: IRegistrationDocument,
+  orgId?: string
 ): Promise<{ success: boolean; updatedRange?: string }> {
+  const scopedOrgId = orgId || template.orgId || registration.orgId;
   let spreadsheetId = template.spreadsheetId;
   const sheetTab = template.sheetTabId || 'Registrations';
 
   if (!spreadsheetId) {
-    await connectDB();
-    const integration = await Integration.findOne({ provider: 'GOOGLE_WORKSPACE' });
+    const integration = await findGoogleIntegration(scopedOrgId);
     spreadsheetId = integration?.config?.defaultSpreadsheetId;
   }
 
@@ -73,11 +75,15 @@ export async function syncRegistrationToSheet(
     throw new Error('No Google Spreadsheet ID configured for this template or in global settings.');
   }
 
-  const sheets = await getSheetsClient();
+  const sheets = await getSheetsClient(scopedOrgId);
   const safeTab = sheetTab.includes(' ') ? `'${sheetTab}'` : sheetTab;
 
   // 1. Fetch existing headers from Row 1
-  let existingHeaders: string[] = await fetchSheetHeaders(spreadsheetId, sheetTab).catch(() => []);
+  let existingHeaders: string[] = await fetchSheetHeaders(
+    spreadsheetId,
+    sheetTab,
+    scopedOrgId
+  ).catch(() => []);
 
   // Default mapping for core registration properties
   const defaultMapping: Record<string, string> = {
@@ -213,14 +219,13 @@ export async function syncRegistrationToSheet(
 /**
  * Tests connection to a Google Spreadsheet
  */
-export async function testSheetsConnection(spreadsheetId?: string) {
+export async function testSheetsConnection(spreadsheetId?: string, orgId?: string) {
   try {
-    const sheets = await getSheetsClient();
+    const sheets = await getSheetsClient(orgId);
 
     let targetId = spreadsheetId;
     if (!targetId) {
-      await connectDB();
-      const integration = await Integration.findOne({ provider: 'GOOGLE_WORKSPACE' });
+      const integration = await findGoogleIntegration(orgId);
       targetId = integration?.config?.defaultSpreadsheetId;
     }
 
@@ -241,7 +246,7 @@ export async function testSheetsConnection(spreadsheetId?: string) {
   } catch (err) {
     return {
       success: false,
-      message: err instanceof Error ? err.message : 'Google Sheets API connection failed',
+      message: safeGoogleErrorMessage(err, 'Google Sheets API connection failed'),
     };
   }
 }

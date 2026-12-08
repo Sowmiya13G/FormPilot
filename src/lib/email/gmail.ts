@@ -1,5 +1,6 @@
 import { google } from 'googleapis';
 import { getAuthenticatedGoogleClient } from '@/lib/google/auth';
+import { safeGoogleErrorMessage } from '@/lib/google/errors';
 import connectDB from '@/lib/db/mongoose';
 import EmailCampaign from '@/models/EmailCampaign';
 import { buildEmailHtml, buildPlainTextFallback } from './template-builder';
@@ -7,8 +8,8 @@ import { buildEmailHtml, buildPlainTextFallback } from './template-builder';
 /**
  * Returns an authenticated Gmail API client
  */
-export async function getGmailClient() {
-  const auth = await getAuthenticatedGoogleClient('gmail');
+export async function getGmailClient(orgId?: string) {
+  const auth = await getAuthenticatedGoogleClient('gmail', orgId);
   return google.gmail({ version: 'v1', auth });
 }
 
@@ -55,8 +56,11 @@ export function buildMimeMessage(options: SendSingleEmailOptions): string {
 /**
  * Sends a single email using the authenticated Gmail account
  */
-export async function sendEmailViaGmail(options: SendSingleEmailOptions): Promise<{ messageId: string }> {
-  const gmail = await getGmailClient();
+export async function sendEmailViaGmail(
+  options: SendSingleEmailOptions,
+  orgId?: string
+): Promise<{ messageId: string }> {
+  const gmail = await getGmailClient(orgId);
   const mime = buildMimeMessage(options);
   const raw = Buffer.from(mime).toString('base64url');
 
@@ -75,11 +79,15 @@ export async function sendEmailViaGmail(options: SendSingleEmailOptions): Promis
 /**
  * Dispatches an email campaign to all recipients individually
  */
-export async function sendCampaignViaGmail(campaignId: string) {
+export async function sendCampaignViaGmail(campaignId: string, orgId?: string) {
   await connectDB();
 
   const campaign = await EmailCampaign.findById(campaignId);
   if (!campaign) {
+    throw new Error('Email campaign not found');
+  }
+
+  if (orgId && campaign.orgId && String(campaign.orgId) !== String(orgId)) {
     throw new Error('Email campaign not found');
   }
 
@@ -111,12 +119,15 @@ export async function sendCampaignViaGmail(campaignId: string) {
     if (!cleanEmail || !cleanEmail.includes('@')) continue;
 
     try {
-      const result = await sendEmailViaGmail({
-        to: cleanEmail,
-        subject: campaign.subject,
-        html: htmlContent,
-        text: textContent,
-      });
+      const result = await sendEmailViaGmail(
+        {
+          to: cleanEmail,
+          subject: campaign.subject,
+          html: htmlContent,
+          text: textContent,
+        },
+        orgId
+      );
 
       sent += 1;
       if (result.messageId) messageIds.push(result.messageId);
@@ -125,7 +136,7 @@ export async function sendCampaignViaGmail(campaignId: string) {
       await new Promise((resolve) => setTimeout(resolve, 250));
     } catch (err) {
       failed += 1;
-      const errMsg = err instanceof Error ? err.message : 'Send failed';
+      const errMsg = safeGoogleErrorMessage(err, 'Send failed');
       errors.push({
         recipient: cleanEmail,
         error: errMsg,
@@ -154,13 +165,13 @@ export async function sendCampaignViaGmail(campaignId: string) {
 /**
  * Tests Gmail connectivity and returns connected account email
  */
-export async function testGmailConnection(): Promise<{
+export async function testGmailConnection(orgId?: string): Promise<{
   success: boolean;
   message: string;
   email?: string;
 }> {
   try {
-    const gmail = await getGmailClient();
+    const gmail = await getGmailClient(orgId);
     const profile = await gmail.users.getProfile({ userId: 'me' });
 
     return {
@@ -171,7 +182,7 @@ export async function testGmailConnection(): Promise<{
   } catch (err) {
     return {
       success: false,
-      message: err instanceof Error ? err.message : 'Gmail connection test failed',
+      message: safeGoogleErrorMessage(err, 'Gmail connection test failed'),
     };
   }
 }

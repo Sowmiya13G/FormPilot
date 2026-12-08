@@ -1,17 +1,9 @@
 import React, { Suspense } from 'react';
-import connectToDatabase from '@/lib/db/mongoose';
-import Component from '@/models/Component';
-import ComponentCatalogClient from './ComponentCatalogClient';
-import { IComponent } from '@/types';
+import ComponentCatalogClient from '@/features/components/ComponentCatalogClient';
+import { loadComponents } from '@/features/components/server';
 
 async function ComponentDataLoader() {
-  await connectToDatabase();
-
-  const rawComponents = await Component.find({})
-    .sort({ category: 1, label: 1 })
-    .lean();
-
-  const components: IComponent[] = JSON.parse(JSON.stringify(rawComponents));
+  const components = await loadComponents();
 
   return <ComponentCatalogClient initialComponents={components} />;
 }

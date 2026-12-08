@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
 
 export interface ISystemSettingDocument extends Document {
+  orgId?: string;
   key: string;
   value: unknown;
   description?: string;
@@ -12,10 +13,13 @@ export interface ISystemSettingDocument extends Document {
 
 const SystemSettingSchema = new Schema<ISystemSettingDocument>(
   {
+    orgId: {
+      type: String,
+      index: true,
+    },
     key: {
       type: String,
       required: true,
-      unique: true,
       trim: true,
       index: true,
     },
@@ -40,6 +44,8 @@ const SystemSettingSchema = new Schema<ISystemSettingDocument>(
     timestamps: true,
   }
 );
+
+SystemSettingSchema.index({ orgId: 1, key: 1 }, { unique: true });
 
 import { createModelProxy } from '@/lib/db/model-proxy';
 

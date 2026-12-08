@@ -1,8 +1,16 @@
 import { auth } from '@/lib/auth';
+import connectToDatabase from '@/lib/db/mongoose';
+import User from '@/models/User';
 import { Role, SessionUser } from '@/types';
-import { NextResponse } from 'next/server';
+import { toApiError } from '@/lib/api/response';
 
-// Default administrator for direct dashboard development mode
+/**
+ * Explicit, non-production development admin.
+ *
+ * Disabled by default. Even when enabled it is only honoured outside
+ * production, so a missing/invalid session can never grant admin access in a
+ * real deployment.
+ */
 const DEV_ADMIN: SessionUser = {
   id: 'dev-admin-user',
   email: 'admin@wonderla.com',
@@ -10,33 +18,63 @@ const DEV_ADMIN: SessionUser = {
   role: 'ADMIN',
 };
 
-export async function getCurrentUser(): Promise<SessionUser | null> {
-  // If AUTH_SECRET is not configured or during build phase, use dev administrator immediately
-  if (!process.env.AUTH_SECRET) {
-    return DEV_ADMIN;
-  }
+function isDevAdminEnabled(): boolean {
+  return process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_ADMIN === 'true';
+}
 
+/**
+ * Returns the authenticated user for the current request, or `null`.
+ * Never falls back to an administrator implicitly.
+ */
+export async function getCurrentUser(): Promise<SessionUser | null> {
   try {
     const session = await auth();
-    if (session?.user?.id) {
-      return session.user as SessionUser;
+    if (!session?.user?.id) {
+      return isDevAdminEnabled() ? DEV_ADMIN : null;
+    }
+
+    const sessionUser = session.user as SessionUser;
+
+    try {
+      await connectToDatabase();
+      const dbUser = await User.findById(sessionUser.id).lean();
+      if (!dbUser) {
+        return isDevAdminEnabled() ? DEV_ADMIN : null;
+      }
+      if (!dbUser.active) {
+        return null;
+      }
+      return {
+        ...sessionUser,
+        email: dbUser.email,
+        name: dbUser.name,
+        image: dbUser.image,
+        role: dbUser.role,
+      };
+    } catch {
+      // Transient DB failure: trust the signed session rather than locking everyone out.
+      return sessionUser;
     }
   } catch {
-    // Graceful fallback during static generation or build
+    // Missing AUTH_SECRET, invalid token, or build-time static generation.
+    return isDevAdminEnabled() ? DEV_ADMIN : null;
   }
-
-  return DEV_ADMIN;
 }
 
+/** Throws `UNAUTHORIZED` when there is no authenticated user. */
 export async function requireAuth(): Promise<SessionUser> {
   const user = await getCurrentUser();
-  return user || DEV_ADMIN;
+  if (!user) {
+    throw new Error('UNAUTHORIZED');
+  }
+  return user;
 }
 
+/** Throws `UNAUTHORIZED` or `FORBIDDEN` when the role is not permitted. */
 export async function requireRole(allowedRoles: Role[]): Promise<SessionUser> {
   const user = await requireAuth();
   if (!allowedRoles.includes(user.role)) {
-    return DEV_ADMIN;
+    throw new Error('FORBIDDEN');
   }
   return user;
 }
@@ -50,13 +88,5 @@ export async function requireEditor(): Promise<SessionUser> {
 }
 
 export function handleAuthError(error: unknown) {
-  if (error instanceof Error) {
-    if (error.message === 'UNAUTHORIZED') {
-      return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
-    }
-    if (error.message === 'FORBIDDEN') {
-      return NextResponse.json({ success: false, error: 'Forbidden: Insufficient permissions' }, { status: 403 });
-    }
-  }
-  return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });
+  return toApiError(error);
 }

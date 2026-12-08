@@ -1,20 +1,9 @@
 import React, { Suspense } from 'react';
-import connectToDatabase from '@/lib/db/mongoose';
-import User from '@/models/User';
-import { requireAdmin } from '@/lib/auth/permissions';
-import UserListClient from './UserListClient';
-import { IUser } from '@/types';
+import UserListClient from '@/features/users/UserListClient';
+import { loadUsers } from '@/features/users/server';
 
 async function UsersDataLoader() {
-  await requireAdmin();
-  await connectToDatabase();
-
-  const rawUsers = await User.find({})
-    .select('-__v')
-    .sort({ createdAt: -1 })
-    .lean();
-
-  const users: IUser[] = JSON.parse(JSON.stringify(rawUsers));
+  const users = await loadUsers();
 
   return <UserListClient initialUsers={users} />;
 }

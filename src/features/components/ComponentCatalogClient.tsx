@@ -3,12 +3,13 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Search, Filter, Layers, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Plus, Search, Filter, Layers } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import ComponentCard from '@/components/form-builder/ComponentCard';
 import { IComponent, ComponentCategory } from '@/types';
 import { useToast } from '@/context/ToastContext';
+import { duplicateComponent, fetchComponents, setComponentActive } from './api';
 
 interface ComponentCatalogClientProps {
   initialComponents: IComponent[];
@@ -29,21 +30,14 @@ export function ComponentCatalogClient({ initialComponents }: ComponentCatalogCl
   const [components, setComponents] = useState<IComponent[]>(initialComponents);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'All' | ComponentCategory>('All');
-  const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const showNotification = (type: 'success' | 'error', message: string) => {
     toast[type](message);
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 3500);
   };
 
   const refreshComponents = async () => {
     try {
-      const res = await fetch('/api/components');
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setComponents(data.data);
-      }
+      setComponents(await fetchComponents());
     } catch (e) {
       console.error(e);
     }
@@ -51,13 +45,7 @@ export function ComponentCatalogClient({ initialComponents }: ComponentCatalogCl
 
   const handleToggleActive = async (id: string, active: boolean) => {
     try {
-      const res = await fetch(`/api/components/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ active }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      await setComponentActive(id, active);
 
       showNotification('success', `Component ${active ? 'activated' : 'deactivated'} successfully`);
       refreshComponents();
@@ -67,23 +55,8 @@ export function ComponentCatalogClient({ initialComponents }: ComponentCatalogCl
   };
 
   const handleDuplicate = async (comp: IComponent) => {
-    const newKey = `${comp.key}_copy_${Date.now().toString(36).slice(-4)}`;
-    const newLabel = `${comp.label} (Copy)`;
-
     try {
-      const res = await fetch('/api/components', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...comp,
-          _id: undefined,
-          key: newKey,
-          label: newLabel,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const newLabel = await duplicateComponent(comp);
 
       showNotification('success', `Component duplicated as "${newLabel}"`);
       refreshComponents();
