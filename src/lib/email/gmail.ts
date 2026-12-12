@@ -207,10 +207,11 @@ export async function sendCampaignViaGmail(campaignId: string, orgId?: string) {
   await campaign.save();
 
   return {
-    success: true,
+    success: sent > 0,
     sentCount: sent,
     failedCount: failed,
     status: campaign.status,
+    errors,
   };
 }
 

@@ -2,23 +2,39 @@ import React, { Suspense } from 'react';
 import EmailComposerClient from '@/features/send-email/EmailComposerClient';
 import { loadEmailComposerData } from '@/features/send-email/server';
 
-async function SendEmailDataLoader() {
-  const { templates, campaigns, clientGroups, signatureHtml, senderEmail, siteUrl } =
-    await loadEmailComposerData();
+interface SendEmailPageProps {
+  searchParams: Promise<{ groupId?: string }>;
+}
+
+async function SendEmailDataLoader({ groupId }: { groupId?: string }) {
+  const {
+    templates,
+    campaigns,
+    clientGroups,
+    signatureHtml,
+    senderEmail,
+    gmailConnected,
+    connectedEmail,
+    siteUrl,
+  } = await loadEmailComposerData();
 
   return (
     <EmailComposerClient
       templates={templates}
       initialCampaigns={campaigns}
       initialClientGroups={clientGroups}
+      initialSelectedGroupId={groupId}
       initialSignatureHtml={signatureHtml}
       senderEmail={senderEmail}
+      gmailConnected={gmailConnected}
+      connectedEmail={connectedEmail}
       siteUrl={siteUrl}
     />
   );
 }
 
-export default function SendEmailPage() {
+export default async function SendEmailPage({ searchParams }: SendEmailPageProps) {
+  const { groupId } = await searchParams;
   return (
     <Suspense
       fallback={
@@ -31,7 +47,7 @@ export default function SendEmailPage() {
         </div>
       }
     >
-      <SendEmailDataLoader />
+      <SendEmailDataLoader groupId={groupId} />
     </Suspense>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   Mail,
   Send,
@@ -16,6 +17,7 @@ import {
   Code,
   Check,
   X,
+  AlertTriangle,
 } from 'lucide-react';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
@@ -40,8 +42,11 @@ interface EmailComposerClientProps {
   templates: IRegistrationTemplate[];
   initialCampaigns: IEmailCampaign[];
   initialClientGroups: IEmailClientGroup[];
+  initialSelectedGroupId?: string;
   initialSignatureHtml: string;
   senderEmail: string;
+  gmailConnected: boolean;
+  connectedEmail?: string;
   siteUrl: string;
 }
 
@@ -56,8 +61,11 @@ export function EmailComposerClient({
   templates,
   initialCampaigns,
   initialClientGroups,
+  initialSelectedGroupId,
   initialSignatureHtml,
   senderEmail,
+  gmailConnected,
+  connectedEmail,
   siteUrl,
 }: EmailComposerClientProps) {
   const { toast } = useToast();
@@ -78,10 +86,13 @@ export function EmailComposerClient({
   );
 
   // Client Groups & To/CC state
+  const preselectedGroup = initialClientGroups.find((g) => g._id === initialSelectedGroupId);
   const [clientGroups, setClientGroups] = useState<IEmailClientGroup[]>(initialClientGroups);
-  const [selectedGroupId, setSelectedGroupId] = useState<string>('');
-  const [toText, setToText] = useState('');
-  const [ccText, setCcText] = useState('');
+  const [selectedGroupId, setSelectedGroupId] = useState<string>(preselectedGroup?._id || '');
+  const [toText, setToText] = useState(preselectedGroup ? preselectedGroup.toEmails.join(', ') : '');
+  const [ccText, setCcText] = useState(
+    preselectedGroup ? (preselectedGroup.ccEmails || []).join(', ') : ''
+  );
 
   // Client Group manager form state
   const [showGroupForm, setShowGroupForm] = useState(false);
@@ -312,14 +323,17 @@ export function EmailComposerClient({
         'success',
         `Email sent! Delivered: ${sendData.sentCount}, Failed: ${sendData.failedCount}`
       );
-
-      setCampaigns(await fetchCampaigns());
     } catch (err) {
       showNotification(
         'error',
         err instanceof Error ? err.message : 'Error sending email'
       );
     } finally {
+      try {
+        setCampaigns(await fetchCampaigns());
+      } catch {
+        // Ignore refresh error
+      }
       setIsDispatching(false);
     }
   };
@@ -340,6 +354,38 @@ export function EmailComposerClient({
           </p>
         </div>
       </div>
+
+      {/* Gmail Connection Banner */}
+      {!gmailConnected ? (
+        <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-amber-900 dark:text-amber-200 space-y-0.5">
+              <p className="font-bold">Gmail is not connected yet — emails cannot be delivered.</p>
+              <p className="text-amber-700 dark:text-amber-300">
+                Set <code className="font-mono">GOOGLE_CLIENT_ID</code> &amp;{' '}
+                <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in{' '}
+                <code className="font-mono">.env.local</code>, then connect{' '}
+                <span className="font-semibold">{senderEmail}</span> in Settings.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/settings"
+            className="inline-flex items-center justify-center rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3.5 py-2 shrink-0 transition"
+          >
+            Connect Gmail in Settings &rarr;
+          </Link>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-2.5 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-200">
+          <span>
+            Gmail API connected as{' '}
+            <span className="font-mono font-semibold">{connectedEmail || senderEmail}</span>
+          </span>
+          <Badge variant="success">Synced with Gmail Sent</Badge>
+        </div>
+      )}
 
       {/* Two Column Layout: Editor (Left) & Live Preview (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -838,6 +884,11 @@ export function EmailComposerClient({
                         <span className="inline-block mt-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-300">
                           {c.clientName}
                         </span>
+                      )}
+                      {c.status === 'FAILED' && c.errorDetails?.[0]?.error && (
+                        <p className="mt-1 text-[11px] text-rose-500 line-clamp-2">
+                          {c.errorDetails[0].error}
+                        </p>
                       )}
                     </td>
                     <td className="px-4 py-3 font-mono text-[11px] text-slate-500">

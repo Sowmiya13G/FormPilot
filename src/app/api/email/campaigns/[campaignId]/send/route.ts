@@ -21,6 +21,20 @@ export async function POST(
 
     const result = await sendCampaignViaGmail(campaignId, orgId);
 
+    if (result.sentCount === 0 && result.failedCount > 0) {
+      const firstError =
+        result.errors?.[0]?.error ||
+        'Failed to dispatch email. Verify your Gmail connection in Settings.';
+      return NextResponse.json(
+        {
+          ...result,
+          success: false,
+          error: firstError,
+        },
+        { status: 422 }
+      );
+    }
+
     return NextResponse.json({
       message: `Campaign dispatch completed. Sent: ${result.sentCount}, Failed: ${result.failedCount}`,
       ...result,

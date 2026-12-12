@@ -8,6 +8,7 @@ import {
   FileText,
   Layers,
   Mail,
+  Contact,
   Users as UsersIcon,
   Settings as SettingsIcon,
   ClipboardList,
@@ -32,6 +33,7 @@ const navItems: NavItem[] = [
   { name: 'Components', href: '/components', icon: Layers },
   { name: 'Registrations', href: '/registrations', icon: ClipboardList },
   { name: 'Send Email', href: '/send-email', icon: Mail },
+  { name: 'Email Groups', href: '/email-groups', icon: Contact },
   { name: 'Users', href: '/users', icon: UsersIcon },
   { name: 'Settings', href: '/settings', icon: SettingsIcon },
 ];

@@ -94,6 +94,34 @@ Navigate to `http://localhost:3000`. In development mode, the app boots directly
 
 ---
 
+## Connecting Gmail (`info.sowmiyag@gmail.com`)
+
+To send client emails directly from FormPilot (and have them appear in your Gmail **Sent** folder):
+
+1. **Create OAuth Credentials in Google Cloud Console**:
+   - Go to [Google Cloud Console](https://console.cloud.google.com/) and select or create a project.
+   - Enable **Gmail API** (and **Google Drive API** / **Google Sheets API** if needed) under **APIs & Services → Library**.
+   - Go to **APIs & Services → OAuth consent screen**:
+     - Choose **External** (or **Internal**), fill in the app name, and add `info.sowmiyag@gmail.com` under **Test users** (if in Testing mode).
+   - Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**:
+     - Application type: **Web application**.
+     - Under **Authorized redirect URIs**, add:
+       `http://localhost:3000/api/integrations/google/callback`
+     - Copy the generated **Client ID** and **Client Secret**.
+2. **Add Credentials to `.env.local`**:
+   ```env
+   GOOGLE_CLIENT_ID="your-client-id.apps.googleusercontent.com"
+   GOOGLE_CLIENT_SECRET="your-client-secret"
+   GOOGLE_REDIRECT_URI="http://localhost:3000/api/integrations/google/callback"
+   ```
+   Restart the dev server (`npm run dev`).
+3. **Connect Gmail in FormPilot**:
+   - Open **Settings** (`/settings`) in the FormPilot sidebar.
+   - Click **Connect Google Workspace** and sign in with `info.sowmiyag@gmail.com`, granting the requested Gmail send permission.
+   - Once connected, the **Send Email** page (`/send-email`) will show **Synced with Gmail Sent**, and every email sent from FormPilot will be delivered via `info.sowmiyag@gmail.com` and appear in your Gmail **Sent** folder.
+
+---
+
 ## Testing & Quality Verification
 
 Run unit & integration test suites:
