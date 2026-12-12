@@ -150,14 +150,9 @@ const RegistrationSchema = new Schema<IRegistrationDocument>(
   }
 );
 
-import { createModelProxy } from '@/lib/db/model-proxy';
-
-const RawRegistration: Model<IRegistrationDocument> =
+export const Registration: Model<IRegistrationDocument> =
   mongoose.models.Registration ||
   mongoose.model<IRegistrationDocument>('Registration', RegistrationSchema);
-
-export const Registration: Model<IRegistrationDocument> =
-  createModelProxy<IRegistrationDocument>('registrations', RawRegistration);
 
 export default Registration;
 

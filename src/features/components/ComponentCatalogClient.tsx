@@ -40,6 +40,7 @@ export function ComponentCatalogClient({ initialComponents }: ComponentCatalogCl
       setComponents(await fetchComponents());
     } catch (e) {
       console.error(e);
+      showNotification('error', e instanceof Error ? e.message : 'Failed to refresh components');
     }
   };
 

@@ -28,6 +28,7 @@ import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import { IRegistration, IRegistrationEventSummary, SyncStatus } from '@/types';
 import { fetchRegistrations as fetchRegistrationsPage } from './api';
+import { useToast } from '@/context/ToastContext';
 
 interface RegistrationsClientProps {
   initialEvents: IRegistrationEventSummary[];
@@ -91,6 +92,7 @@ export function RegistrationsClient({ initialEvents }: RegistrationsClientProps)
   const [isLoading, setIsLoading] = useState(false);
   const [selectedRegistration, setSelectedRegistration] = useState<IRegistration | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const { toast } = useToast();
 
   const upcomingEvents = events
     .filter((event) => !event.isCompleted)
@@ -143,6 +145,7 @@ export function RegistrationsClient({ initialEvents }: RegistrationsClientProps)
       setPage(nextPage);
     } catch (err) {
       console.error(err);
+      toast.error(err instanceof Error ? err.message : 'Failed to load registrations');
     } finally {
       setIsLoading(false);
     }

@@ -1,4 +1,5 @@
 import NextAuth, { type DefaultSession } from 'next-auth';
+import mongoose from 'mongoose';
 import { authConfig } from '@/auth.config';
 import connectToDatabase from '@/lib/db/mongoose';
 import User from '@/models/User';
@@ -60,16 +61,29 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (user) {
         token.id = user.id;
         token.role = user.role;
-      } else if (token.email && !token.role) {
+        return token;
+      }
+
+      if (token.id || token.email) {
         try {
           await connectToDatabase();
-          const dbUser = await User.findOne({ email: token.email.toLowerCase().trim() });
-          if (dbUser) {
-            token.id = dbUser._id.toString();
-            token.role = dbUser.role;
+          const dbUser =
+            token.id && mongoose.Types.ObjectId.isValid(token.id)
+              ? await User.findById(token.id).select('role active').lean()
+              : token.email
+                ? await User.findOne({ email: token.email.toLowerCase().trim() })
+                    .select('role active')
+                    .lean()
+                : null;
+
+          if (!dbUser || !dbUser.active) {
+            return null;
           }
+
+          token.id = dbUser._id.toString();
+          token.role = dbUser.role;
         } catch (e) {
-          console.error('Error fetching user role in jwt callback:', e);
+          console.error('Error validating user in jwt callback:', e);
         }
       }
       return token;

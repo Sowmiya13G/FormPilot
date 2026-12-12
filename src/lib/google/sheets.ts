@@ -101,7 +101,9 @@ export async function syncRegistrationToSheet(
     cabRequired: 'Cab Required',
     cabPickupLocation: 'Pickup Location',
     kids: 'Children Attendees',
-    ...template.sheetMapping,
+    ...(template.sheetMapping instanceof Map
+      ? Object.fromEntries(template.sheetMapping)
+      : template.sheetMapping),
   };
 
   // 2. If row 1 is completely empty, initialize it with all mapped headers

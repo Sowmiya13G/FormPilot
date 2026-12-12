@@ -39,13 +39,8 @@ const OrganizationSchema = new Schema<IOrganizationDocument>(
   }
 );
 
-import { createModelProxy } from '@/lib/db/model-proxy';
-
-const RawOrganization: Model<IOrganizationDocument> =
+export const Organization: Model<IOrganizationDocument> =
   mongoose.models.Organization ||
   mongoose.model<IOrganizationDocument>('Organization', OrganizationSchema);
-
-export const Organization: Model<IOrganizationDocument> =
-  createModelProxy<IOrganizationDocument>('organizations', RawOrganization);
 
 export default Organization;

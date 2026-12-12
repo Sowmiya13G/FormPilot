@@ -45,6 +45,7 @@ export function UserListClient({ initialUsers }: UserListClientProps) {
       setUsers(await fetchUsers());
     } catch (e) {
       console.error('Failed to refresh users:', e);
+      showNotification('error', e instanceof Error ? e.message : 'Failed to refresh users');
     }
   };
 

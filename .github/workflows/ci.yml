@@ -16,7 +16,7 @@ jobs:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     env:
-      USE_LOCAL_DATA: 'true'
+      MONGODB_URI: mongodb://localhost:27017/formpilot_ci
       AUTH_SECRET: ci-build-only-auth-secret
       ENCRYPTION_SECRET: ci-build-only-encryption-secret
       NEXT_PUBLIC_APP_URL: http://localhost:3000

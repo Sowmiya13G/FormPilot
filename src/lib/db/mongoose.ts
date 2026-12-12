@@ -1,8 +1,5 @@
 import mongoose from 'mongoose';
-import { isLocalMode } from './config';
 import { assertRuntimeEnv } from '@/config/env';
-
-const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/formpilot_db';
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -20,12 +17,18 @@ if (!global.mongooseCache) {
   global.mongooseCache = cached;
 }
 
-export async function connectToDatabase(): Promise<typeof mongoose> {
-  // In local data mode, bypass MongoDB connection entirely
-  if (isLocalMode()) {
-    return mongoose;
+function getMongoUri(): string {
+  const uri = process.env.MONGODB_URI?.trim();
+  if (uri) {
+    return uri;
   }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('MONGODB_URI environment variable is required in production.');
+  }
+  return 'mongodb://localhost:27017/formpilot_db';
+}
 
+export async function connectToDatabase(): Promise<typeof mongoose> {
   // Fail closed on missing production configuration before connecting.
   assertRuntimeEnv();
 
@@ -34,26 +37,21 @@ export async function connectToDatabase(): Promise<typeof mongoose> {
   }
 
   if (!cached.promise) {
+    const mongoUri = getMongoUri();
     const opts: mongoose.ConnectOptions = {
       bufferCommands: false,
       maxPoolSize: 10,
-      serverSelectionTimeoutMS: 3000,
+      serverSelectionTimeoutMS: 5000,
     };
 
-    cached.promise = mongoose.connect(MONGODB_URI, opts).then((m) => {
-      return m;
-    });
+    cached.promise = mongoose.connect(mongoUri, opts).then((m) => m);
   }
 
   try {
     cached.conn = await cached.promise;
-  } catch (e) {
+  } catch (error) {
     cached.promise = null;
-    console.warn(
-      '⚠️ MongoDB connection failed. Falling back to local data mode (./data/*.json). Error:',
-      (e as Error).message
-    );
-    return mongoose;
+    throw error;
   }
 
   return cached.conn;

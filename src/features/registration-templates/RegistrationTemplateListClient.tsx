@@ -45,6 +45,7 @@ export function RegistrationTemplateListClient({
       setTemplates(await fetchTemplates());
     } catch (e) {
       console.error(e);
+      showNotification('error', e instanceof Error ? e.message : 'Failed to refresh templates');
     }
   };
 

@@ -8,10 +8,12 @@ import { ShieldCheck, AlertCircle, UserPlus } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import { useToast } from '@/context/ToastContext';
 
 function SignupForm() {
   const router = useRouter();
   const { status } = useSession();
+  const { toast } = useToast();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -58,7 +60,9 @@ function SignupForm() {
       const data = (await response.json().catch(() => ({}))) as { error?: string };
 
       if (!response.ok) {
-        setError(data.error || 'Could not create your account.');
+        const msg = data.error || 'Could not create your account.';
+        setError(msg);
+        toast.error(msg);
         setIsLoading(false);
         return;
       }
@@ -70,16 +74,21 @@ function SignupForm() {
       });
 
       if (result?.error) {
-        setError('Account created, but automatic sign-in failed. Please sign in manually.');
+        const msg = 'Account created, but automatic sign-in failed. Please sign in manually.';
+        setError(msg);
+        toast.error(msg);
         setIsLoading(false);
         return;
       }
 
+      toast.success('Account created successfully');
       router.push('/dashboard');
       router.refresh();
     } catch (err) {
       console.error(err);
-      setError('Unable to create your account right now. Please try again.');
+      const msg = 'Unable to create your account right now. Please try again.';
+      setError(msg);
+      toast.error(msg);
       setIsLoading(false);
     }
   };

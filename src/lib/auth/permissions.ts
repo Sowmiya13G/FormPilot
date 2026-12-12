@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { auth } from '@/lib/auth';
 import connectToDatabase from '@/lib/db/mongoose';
 import User from '@/models/User';
@@ -36,6 +37,9 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     const sessionUser = session.user as SessionUser;
 
     try {
+      if (!mongoose.Types.ObjectId.isValid(sessionUser.id)) {
+        return isDevAdminEnabled() ? DEV_ADMIN : null;
+      }
       await connectToDatabase();
       const dbUser = await User.findById(sessionUser.id).lean();
       if (!dbUser) {

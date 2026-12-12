@@ -12,7 +12,6 @@ const booleanString = z.enum(['true', 'false']).optional();
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  USE_LOCAL_DATA: booleanString,
   MONGODB_URI: z.string().trim().optional(),
   AUTH_SECRET: z.string().optional(),
   NEXTAUTH_SECRET: z.string().optional(),
@@ -62,22 +61,9 @@ export function isProduction(): boolean {
   return getEnv().NODE_ENV === 'production';
 }
 
-/** Mirrors the storage-mode heuristic used by the DB layer. */
-export function isLocalDataMode(): boolean {
-  const env = getEnv();
-  if (env.USE_LOCAL_DATA === 'true') return true;
-  if (env.USE_LOCAL_DATA === 'false') return false;
-  if (env.NODE_ENV === 'production') return false;
-
-  const uri = env.MONGODB_URI;
-  return !uri || uri === 'local' || uri.includes('localhost:27017');
-}
-
-function isRemoteMongoUri(uri?: string): boolean {
+function isValidMongoUri(uri?: string): boolean {
   if (!uri) return false;
-  if (uri === 'local') return false;
-  if (uri.includes('localhost:27017') || uri.includes('127.0.0.1')) return false;
-  return true;
+  return uri.startsWith('mongodb://') || uri.startsWith('mongodb+srv://');
 }
 
 /**
@@ -95,7 +81,7 @@ export function assertRuntimeEnv(options: { requireGoogle?: boolean } = {}): App
   if (!env.AUTH_SECRET && !env.NEXTAUTH_SECRET) {
     missing.push('AUTH_SECRET');
   }
-  if (!isLocalDataMode() && !isRemoteMongoUri(env.MONGODB_URI)) {
+  if (!isValidMongoUri(env.MONGODB_URI)) {
     missing.push('MONGODB_URI');
   }
   if (!env.ENCRYPTION_SECRET) {

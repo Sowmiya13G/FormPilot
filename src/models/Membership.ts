@@ -41,13 +41,8 @@ const MembershipSchema = new Schema<IMembershipDocument>(
 
 MembershipSchema.index({ userId: 1, orgId: 1 }, { unique: true });
 
-import { createModelProxy } from '@/lib/db/model-proxy';
-
-const RawMembership: Model<IMembershipDocument> =
+export const Membership: Model<IMembershipDocument> =
   mongoose.models.Membership ||
   mongoose.model<IMembershipDocument>('Membership', MembershipSchema);
-
-export const Membership: Model<IMembershipDocument> =
-  createModelProxy<IMembershipDocument>('memberships', RawMembership);
 
 export default Membership;

@@ -62,13 +62,8 @@ const AuditLogSchema = new Schema<IAuditLogDocument>(
   }
 );
 
-import { createModelProxy } from '@/lib/db/model-proxy';
-
-const RawAuditLog: Model<IAuditLogDocument> =
-  mongoose.models.AuditLog || mongoose.model<IAuditLogDocument>('AuditLog', AuditLogSchema);
-
 export const AuditLog: Model<IAuditLogDocument> =
-  createModelProxy<IAuditLogDocument>('audit_logs', RawAuditLog);
+  mongoose.models.AuditLog || mongoose.model<IAuditLogDocument>('AuditLog', AuditLogSchema);
 
 export default AuditLog;
 

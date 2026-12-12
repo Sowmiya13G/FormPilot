@@ -87,14 +87,9 @@ const IntegrationSchema = new Schema<IIntegrationDocument>(
 
 IntegrationSchema.index({ orgId: 1, provider: 1 }, { unique: true });
 
-import { createModelProxy } from '@/lib/db/model-proxy';
-
-const RawIntegration: Model<IIntegrationDocument> =
+export const Integration: Model<IIntegrationDocument> =
   mongoose.models.Integration ||
   mongoose.model<IIntegrationDocument>('Integration', IntegrationSchema);
-
-export const Integration: Model<IIntegrationDocument> =
-  createModelProxy<IIntegrationDocument>('integrations', RawIntegration);
 
 export default Integration;
 

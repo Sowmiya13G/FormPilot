@@ -47,14 +47,9 @@ const SystemSettingSchema = new Schema<ISystemSettingDocument>(
 
 SystemSettingSchema.index({ orgId: 1, key: 1 }, { unique: true });
 
-import { createModelProxy } from '@/lib/db/model-proxy';
-
-const RawSystemSetting: Model<ISystemSettingDocument> =
+export const SystemSetting: Model<ISystemSettingDocument> =
   mongoose.models.SystemSetting ||
   mongoose.model<ISystemSettingDocument>('SystemSetting', SystemSettingSchema);
-
-export const SystemSetting: Model<ISystemSettingDocument> =
-  createModelProxy<ISystemSettingDocument>('system_settings', RawSystemSetting);
 
 export default SystemSetting;
 

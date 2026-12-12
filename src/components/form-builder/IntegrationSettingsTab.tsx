@@ -5,6 +5,7 @@ import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import { ITemplateField } from '@/types';
 import { HardDrive, Table, ArrowRight, ShieldCheck, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { useToast } from '@/context/ToastContext';
 
 interface IntegrationSettingsTabProps {
   fields: ITemplateField[];
@@ -32,6 +33,7 @@ export function IntegrationSettingsTab({
   const [isFetchingHeaders, setIsFetchingHeaders] = useState(false);
   const [fetchedHeaders, setFetchedHeaders] = useState<string[]>([]);
   const [headerMessage, setHeaderMessage] = useState<string | null>(null);
+  const { toast } = useToast();
 
   const handleFetchHeaders = async () => {
     if (!spreadsheetId.trim()) return;
@@ -45,10 +47,15 @@ export function IntegrationSettingsTab({
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
+      const count = data.headers?.length || 0;
+      const msg = `Successfully fetched ${count} headers from Row 1.`;
       setFetchedHeaders(data.headers || []);
-      setHeaderMessage(`Successfully fetched ${data.headers?.length || 0} headers from Row 1.`);
+      setHeaderMessage(msg);
+      toast.success(msg);
     } catch (err) {
-      setHeaderMessage(err instanceof Error ? err.message : 'Failed to fetch headers');
+      const msg = err instanceof Error ? err.message : 'Failed to fetch headers';
+      setHeaderMessage(msg);
+      toast.error(msg);
     } finally {
       setIsFetchingHeaders(false);
     }

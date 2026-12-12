@@ -8,6 +8,7 @@ import { ShieldCheck, AlertCircle, LogIn } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import { useToast } from '@/context/ToastContext';
 
 const ERROR_MESSAGES: Record<string, string> = {
   CredentialsSignin: 'Invalid email or password.',
@@ -20,6 +21,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { status } = useSession();
+  const { toast } = useToast();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,16 +59,21 @@ function LoginForm() {
       });
 
       if (result?.error) {
-        setError(ERROR_MESSAGES[result.error] || ERROR_MESSAGES.Default);
+        const msg = ERROR_MESSAGES[result.error] || ERROR_MESSAGES.Default;
+        setError(msg);
+        toast.error(msg);
         setIsLoading(false);
         return;
       }
 
+      toast.success('Signed in successfully');
       router.push(callbackUrl);
       router.refresh();
     } catch (err) {
       console.error(err);
-      setError('Unable to sign in right now. Please try again.');
+      const msg = 'Unable to sign in right now. Please try again.';
+      setError(msg);
+      toast.error(msg);
       setIsLoading(false);
     }
   };

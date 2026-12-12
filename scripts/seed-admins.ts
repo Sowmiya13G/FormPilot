@@ -5,6 +5,7 @@ dotenv.config();
 import mongoose from 'mongoose';
 import connectToDatabase from '../src/lib/db/mongoose';
 import User from '../src/models/User';
+import { hashPassword } from '../src/lib/auth/password';
 
 async function seedAdmins() {
   console.log('--- Initial Admin Seeding ---');
@@ -25,18 +26,22 @@ async function seedAdmins() {
     process.exit(0);
   }
 
-  console.log(`Connecting to database...`);
+  const seedPassword = process.env.SEED_USER_PASSWORD || 'Admin@123';
+  const passwordHash = await hashPassword(seedPassword);
+
+  console.log('Connecting to database...');
   await connectToDatabase();
 
   for (const email of adminEmails) {
-    const existing = await User.findOne({ email });
+    const existing = await User.findOne({ email }).select('+passwordHash');
     if (!existing) {
       const newUser = await User.create({
         email,
         name: email.split('@')[0],
         role: 'ADMIN',
         active: true,
-        authProvider: 'google',
+        authProvider: 'credentials',
+        passwordHash,
         createdBy: 'cli-seed',
       });
       console.log(`✓ Created new admin user: ${newUser.email}`);
@@ -50,9 +55,14 @@ async function seedAdmins() {
         existing.active = true;
         updated = true;
       }
+      if (!existing.passwordHash) {
+        existing.passwordHash = passwordHash;
+        existing.authProvider = 'credentials';
+        updated = true;
+      }
       if (updated) {
         await existing.save();
-        console.log(`✓ Promoted existing user to active ADMIN: ${existing.email}`);
+        console.log(`✓ Updated existing admin: ${existing.email}`);
       } else {
         console.log(`- Admin already active: ${existing.email}`);
       }
