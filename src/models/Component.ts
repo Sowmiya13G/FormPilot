@@ -111,8 +111,8 @@ const ComponentSchema = new Schema<IComponentDocument>(
       patternMessage: { type: String },
       minValue: { type: Number },
       maxValue: { type: Number },
-      maxFileSize: { type: Number, default: 5242880 },
-      allowedFileTypes: { type: [String], default: ['.jpg', '.jpeg', '.png', '.pdf'] },
+      maxFileSize: { type: Number },
+      allowedFileTypes: { type: [String], default: undefined },
     },
     active: {
       type: Boolean,

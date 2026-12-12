@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { sendEmailViaGmail } from '@/lib/email/gmail';
+import { DEFAULT_SENDER_EMAIL, sendEmailViaGmail } from '@/lib/email/gmail';
+import connectDB from '@/lib/db/mongoose';
+import SystemSetting from '@/models/SystemSetting';
 import { buildEmailHtml, buildPlainTextFallback } from '@/lib/email/template-builder';
 import { safeGoogleErrorMessage } from '@/lib/google/errors';
 import { handleAuthError } from '@/lib/auth/permissions';
@@ -18,6 +20,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const {
       testEmail,
+      ccEmails,
       subject,
       body: contentBody,
       registrationUrl,
@@ -40,13 +43,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let resolvedSignatureHtml = typeof signatureHtml === 'string' ? signatureHtml : '';
+    if (!resolvedSignatureHtml) {
+      await connectDB();
+      const sigSetting = await SystemSetting.findOne({
+        orgId,
+        key: 'emailSignatureHtml',
+      }).lean();
+      if (typeof sigSetting?.value === 'string') {
+        resolvedSignatureHtml = sigSetting.value;
+      }
+    }
+
     const html = buildEmailHtml({
       subject,
       body: contentBody,
       registrationUrl,
       bannerImageUrl,
       fallbackText,
-      signatureHtml,
+      signatureHtml: resolvedSignatureHtml || undefined,
     });
 
     const text = buildPlainTextFallback({
@@ -58,6 +73,8 @@ export async function POST(request: NextRequest) {
     const result = await sendEmailViaGmail(
       {
         to: testEmail,
+        cc: Array.isArray(ccEmails) ? ccEmails : undefined,
+        from: DEFAULT_SENDER_EMAIL,
         subject: `[Test] ${subject}`,
         html,
         text,

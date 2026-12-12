@@ -224,6 +224,18 @@ export type CampaignStatus =
   | 'PARTIALLY_SENT'
   | 'FAILED';
 
+export interface IEmailClientGroup {
+  _id: string;
+  orgId?: string;
+  clientName: string;
+  description?: string;
+  toEmails: string[];
+  ccEmails: string[];
+  createdBy?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface IEmailCampaign {
   _id: string;
   orgId?: string;
@@ -233,6 +245,10 @@ export interface IEmailCampaign {
   registrationUrl: string;
   fallbackText?: string;
   recipients: string[];
+  ccRecipients?: string[];
+  clientGroupId?: string;
+  clientName?: string;
+  signatureHtml?: string;
   sender?: string;
   status: CampaignStatus;
   sentCount: number;

@@ -4,6 +4,7 @@ import EmailCampaign from '@/models/EmailCampaign';
 import { handleAuthError } from '@/lib/auth/permissions';
 import { requireOrgContext, requireOrgEditor, withOrgScope } from '@/lib/org/context';
 import { SessionUser } from '@/types';
+import { DEFAULT_SENDER_EMAIL } from '@/lib/email/gmail';
 
 export async function GET() {
   let orgId: string;
@@ -51,6 +52,10 @@ export async function POST(request: NextRequest) {
       bannerImageUrl,
       fallbackText,
       recipients,
+      ccRecipients,
+      clientGroupId,
+      clientName,
+      signatureHtml,
     } = body;
 
     if (!subject?.trim()) {
@@ -78,6 +83,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const ccList: string[] = Array.isArray(ccRecipients)
+      ? ccRecipients
+      : typeof ccRecipients === 'string'
+      ? ccRecipients.split(/[\n,;]+/).map((e: string) => e.trim()).filter((e: string) => e.includes('@'))
+      : [];
+
     await connectDB();
 
     const campaign = await EmailCampaign.create({
@@ -88,6 +99,11 @@ export async function POST(request: NextRequest) {
       bannerImageUrl: bannerImageUrl?.trim() || undefined,
       fallbackText: fallbackText?.trim() || undefined,
       recipients: recipientList,
+      ccRecipients: ccList,
+      clientGroupId: typeof clientGroupId === 'string' && clientGroupId.trim() ? clientGroupId.trim() : undefined,
+      clientName: typeof clientName === 'string' && clientName.trim() ? clientName.trim() : undefined,
+      signatureHtml: typeof signatureHtml === 'string' ? signatureHtml : undefined,
+      sender: DEFAULT_SENDER_EMAIL,
       status: 'DRAFT',
       createdBy: user.email,
     });

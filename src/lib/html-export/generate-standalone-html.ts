@@ -58,7 +58,7 @@ export function generateStandaloneHtml(
 
   const renderedFieldsHtml = template.fields
     .map((field) => {
-      const comp = componentLookup[field.componentKey] || {};
+      const comp = componentLookup[field.componentKey] || componentLookup[field.componentKey.toLowerCase()] || {};
       const label = field.label || comp.label || field.fieldKey;
       const placeholder = field.placeholder || comp.placeholder || '';
       const helpText = field.helpText || comp.helpText || '';

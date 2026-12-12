@@ -3,12 +3,16 @@ import EmailComposerClient from '@/features/send-email/EmailComposerClient';
 import { loadEmailComposerData } from '@/features/send-email/server';
 
 async function SendEmailDataLoader() {
-  const { templates, campaigns, siteUrl } = await loadEmailComposerData();
+  const { templates, campaigns, clientGroups, signatureHtml, senderEmail, siteUrl } =
+    await loadEmailComposerData();
 
   return (
     <EmailComposerClient
       templates={templates}
       initialCampaigns={campaigns}
+      initialClientGroups={clientGroups}
+      initialSignatureHtml={signatureHtml}
+      senderEmail={senderEmail}
       siteUrl={siteUrl}
     />
   );

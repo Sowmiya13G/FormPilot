@@ -461,7 +461,7 @@ export function FormBuilder({
               </Card>
             ) : (
               fields.map((field, idx) => {
-                const comp = componentLookup[field.componentKey] || {};
+                const comp = componentLookup[field.componentKey] || componentLookup[field.componentKey.toLowerCase()] || {};
                 const hasConditions = Boolean(
                   field.conditionalConfig?.rules && field.conditionalConfig.rules.length > 0
                 );

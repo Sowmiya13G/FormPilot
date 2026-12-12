@@ -3,7 +3,10 @@ import { getAuthenticatedGoogleClient } from '@/lib/google/auth';
 import { safeGoogleErrorMessage } from '@/lib/google/errors';
 import connectDB from '@/lib/db/mongoose';
 import EmailCampaign from '@/models/EmailCampaign';
+import SystemSetting from '@/models/SystemSetting';
 import { buildEmailHtml, buildPlainTextFallback } from './template-builder';
+
+export const DEFAULT_SENDER_EMAIL = 'info.sowmiyag@gmail.com';
 
 /**
  * Returns an authenticated Gmail API client
@@ -15,6 +18,7 @@ export async function getGmailClient(orgId?: string) {
 
 export interface SendSingleEmailOptions {
   to: string;
+  cc?: string | string[];
   from?: string;
   subject: string;
   html: string;
@@ -27,10 +31,15 @@ export interface SendSingleEmailOptions {
 export function buildMimeMessage(options: SendSingleEmailOptions): string {
   const boundary = `boundary_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
   const cleanSubject = options.subject.replace(/[\r\n]/g, '');
+  const sender = (options.from || DEFAULT_SENDER_EMAIL).replace(/[\r\n]/g, '');
+  const ccHeader = Array.isArray(options.cc)
+    ? options.cc.map((e) => e.trim()).filter(Boolean).join(', ')
+    : (options.cc || '').trim();
 
   const lines = [
     `To: ${options.to}`,
-    options.from ? `From: ${options.from}` : '',
+    ccHeader ? `Cc: ${ccHeader}` : null,
+    `From: ${sender}`,
     `Subject: =?UTF-8?B?${Buffer.from(cleanSubject).toString('base64')}?=`,
     'MIME-Version: 1.0',
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
@@ -50,7 +59,7 @@ export function buildMimeMessage(options: SendSingleEmailOptions): string {
     `--${boundary}--`,
   ];
 
-  return lines.filter((line) => line !== null).join('\r\n');
+  return lines.filter((line): line is string => line !== null).join('\r\n');
 }
 
 /**
@@ -94,6 +103,17 @@ export async function sendCampaignViaGmail(campaignId: string, orgId?: string) {
   campaign.status = 'SENDING';
   await campaign.save();
 
+  let resolvedSignatureHtml = campaign.signatureHtml;
+  if (!resolvedSignatureHtml) {
+    const sigSetting = await SystemSetting.findOne({
+      ...(orgId ? { orgId } : {}),
+      key: 'emailSignatureHtml',
+    }).lean();
+    if (typeof sigSetting?.value === 'string') {
+      resolvedSignatureHtml = sigSetting.value;
+    }
+  }
+
   // Generate HTML and plain text email content
   const htmlContent = buildEmailHtml({
     subject: campaign.subject,
@@ -101,6 +121,7 @@ export async function sendCampaignViaGmail(campaignId: string, orgId?: string) {
     registrationUrl: campaign.registrationUrl,
     bannerImageUrl: campaign.bannerImageUrl,
     fallbackText: campaign.fallbackText,
+    signatureHtml: resolvedSignatureHtml,
   });
 
   const textContent = buildPlainTextFallback({
@@ -109,39 +130,70 @@ export async function sendCampaignViaGmail(campaignId: string, orgId?: string) {
     registrationUrl: campaign.registrationUrl,
   });
 
+  const senderEmail = campaign.sender || DEFAULT_SENDER_EMAIL;
+  const cleanToList = campaign.recipients.map((r) => r.trim()).filter((r) => r.includes('@'));
+  const cleanCcList = (campaign.ccRecipients || [])
+    .map((r) => r.trim())
+    .filter((r) => r.includes('@'));
+
   let sent = 0;
   let failed = 0;
   const messageIds: string[] = [];
   const errors: Array<{ recipient: string; error: string; timestamp: Date }> = [];
 
-  for (const recipient of campaign.recipients) {
-    const cleanEmail = recipient.trim();
-    if (!cleanEmail || !cleanEmail.includes('@')) continue;
-
+  if (cleanCcList.length > 0 && cleanToList.length > 0) {
+    // Client group send: send single email with To + Cc so all recipients share the thread
     try {
       const result = await sendEmailViaGmail(
         {
-          to: cleanEmail,
+          to: cleanToList.join(', '),
+          cc: cleanCcList,
+          from: senderEmail,
           subject: campaign.subject,
           html: htmlContent,
           text: textContent,
         },
         orgId
       );
-
-      sent += 1;
+      sent = cleanToList.length;
       if (result.messageId) messageIds.push(result.messageId);
-
-      // Brief delay between sends to respect Gmail API quotas
-      await new Promise((resolve) => setTimeout(resolve, 250));
     } catch (err) {
-      failed += 1;
+      failed = cleanToList.length;
       const errMsg = safeGoogleErrorMessage(err, 'Send failed');
       errors.push({
-        recipient: cleanEmail,
+        recipient: cleanToList.join(', '),
         error: errMsg,
         timestamp: new Date(),
       });
+    }
+  } else {
+    for (const cleanEmail of cleanToList) {
+      try {
+        const result = await sendEmailViaGmail(
+          {
+            to: cleanEmail,
+            from: senderEmail,
+            subject: campaign.subject,
+            html: htmlContent,
+            text: textContent,
+          },
+          orgId
+        );
+
+        sent += 1;
+        if (result.messageId) messageIds.push(result.messageId);
+
+        // Brief delay between sends to respect Gmail API quotas
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      } catch (err) {
+        failed += 1;
+        const errMsg = safeGoogleErrorMessage(err, 'Send failed');
+        errors.push({
+          recipient: cleanEmail,
+          error: errMsg,
+          timestamp: new Date(),
+        });
+      }
     }
   }
 

@@ -18,6 +18,10 @@ export const wonderlaComponents: ComponentInput[] = [
     placeholder: 'Enter your name',
     helpText: 'Primary attendee / employee full name',
     defaultRequired: true,
+    validationConfig: {
+      minLength: 2,
+      maxLength: 100,
+    },
   },
   {
     key: 'companyName',
@@ -26,6 +30,10 @@ export const wonderlaComponents: ComponentInput[] = [
     category: 'Personal Details',
     placeholder: 'Enter company name',
     defaultRequired: true,
+    validationConfig: {
+      minLength: 2,
+      maxLength: 120,
+    },
   },
   {
     key: 'designation',
@@ -34,6 +42,10 @@ export const wonderlaComponents: ComponentInput[] = [
     category: 'Personal Details',
     placeholder: 'Enter designation',
     defaultRequired: true,
+    validationConfig: {
+      minLength: 2,
+      maxLength: 100,
+    },
   },
   {
     key: 'email',
@@ -43,6 +55,11 @@ export const wonderlaComponents: ComponentInput[] = [
     placeholder: 'Enter email address',
     helpText: 'Official email for event passes and confirmations',
     defaultRequired: true,
+    validationConfig: {
+      maxLength: 254,
+      pattern: '^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$',
+      patternMessage: 'Please enter a valid email address.',
+    },
   },
   {
     key: 'mobileNumber',
@@ -53,6 +70,8 @@ export const wonderlaComponents: ComponentInput[] = [
     helpText: '10-digit Indian mobile number',
     defaultRequired: true,
     validationConfig: {
+      minLength: 10,
+      maxLength: 10,
       pattern: '^[6-9]\\d{9}$',
       patternMessage: 'Please enter a valid 10-digit mobile number.',
     },
@@ -76,6 +95,10 @@ export const wonderlaComponents: ComponentInput[] = [
     placeholder: 'Enter your pickup address',
     helpText: 'Pickup address is required if cab service is requested',
     defaultRequired: false,
+    validationConfig: {
+      minLength: 5,
+      maxLength: 500,
+    },
   },
   {
     key: 'spouseName',
@@ -85,6 +108,10 @@ export const wonderlaComponents: ComponentInput[] = [
     placeholder: 'Enter spouse / partner name',
     helpText: 'Leave empty if attending alone',
     defaultRequired: false,
+    validationConfig: {
+      minLength: 2,
+      maxLength: 100,
+    },
   },
 
   // 2. ID Card Details Section
@@ -191,6 +218,10 @@ export const wonderlaComponents: ComponentInput[] = [
     category: 'Family & Kids',
     helpText: 'Each child requires Name, Age (0–17), Height Eligibility, and Wonderla Ticket choice.',
     defaultRequired: false,
+    validationConfig: {
+      minValue: 1,
+      maxValue: 3,
+    },
   },
 
   // 5. Ticket Summary Section
@@ -210,6 +241,10 @@ export const wonderlaComponents: ComponentInput[] = [
     category: 'Personal Details',
     placeholder: 'Enter full name',
     defaultRequired: true,
+    validationConfig: {
+      minLength: 2,
+      maxLength: 100,
+    },
   },
   {
     key: 'cabRequired',
@@ -229,6 +264,10 @@ export const wonderlaComponents: ComponentInput[] = [
     category: 'Travel & Stay',
     placeholder: 'Enter complete residential / office pickup address',
     defaultRequired: false,
+    validationConfig: {
+      minLength: 5,
+      maxLength: 500,
+    },
   },
   {
     key: 'employeeHeightEligibility',

@@ -24,7 +24,10 @@ async function seedWonderla() {
       await Component.create({ ...comp, active: true });
       console.log(`  ✓ Created component: ${comp.label} (${comp.key})`);
     } else {
-      Object.assign(existing, comp, { active: true });
+      Object.assign(existing, comp, {
+        active: true,
+        validationConfig: comp.validationConfig,
+      });
       await existing.save();
       console.log(`  ✓ Updated component: ${comp.label} (${comp.key})`);
     }

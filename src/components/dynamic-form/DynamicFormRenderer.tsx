@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { ITemplateField, IThemeConfig, IComponent } from '@/types';
 import FieldRenderer from '@/components/dynamic-form/FieldRenderer';
 import { isFieldVisible } from '@/components/dynamic-form/evaluateCondition';
+import { resolveComponentFromLookup, validateFieldValue } from '@/lib/validations/component';
 import Card from '@/components/ui/Card';
 import { CheckCircle2, AlertCircle, CalendarDays } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
@@ -137,17 +138,48 @@ export function DynamicFormRenderer({
 
   const totalTickets = calcEmployeeTickets + calcSpouseTickets + calcKidsTickets;
 
+  const hasTicketDetailsSection = fields.some((f) =>
+    ['sectionticketdetails', 'employeeticket', 'employeeticketrequired'].includes(
+      f.fieldKey.toLowerCase()
+    )
+  );
+  const hasTicketSummarySection = fields.some((f) =>
+    [
+      'sectionticketsummary',
+      'employeeticket',
+      'employeeticketrequired',
+      'spouseticket',
+      'spouseticketrequired',
+    ].includes(f.fieldKey.toLowerCase())
+  );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors: Record<string, string> = {};
 
     fields.forEach((f) => {
       const visible = isFieldVisible(f.conditionalConfig, formValues);
-      if (visible && f.required) {
-        const v = formValues[f.fieldKey];
-        if (v === undefined || v === null || String(v).trim() === '') {
-          newErrors[f.fieldKey] = `${f.label || f.fieldKey} is required`;
-        }
+      if (!visible) return;
+
+      const compMeta = resolveComponentFromLookup(componentLookup, f.componentKey);
+      const mergedValidation = {
+        ...compMeta?.validationConfig,
+        ...(f.validationOverride as Record<string, unknown> | undefined),
+      };
+
+      const err = validateFieldValue(
+        {
+          label: f.label || compMeta?.label || f.fieldKey,
+          fieldKey: f.fieldKey,
+          required: f.required !== undefined ? f.required : compMeta?.defaultRequired,
+          type: compMeta?.type,
+          validationConfig: mergedValidation,
+        },
+        formValues[f.fieldKey]
+      );
+
+      if (err) {
+        newErrors[f.fieldKey] = err;
       }
     });
 
@@ -252,9 +284,11 @@ export function DynamicFormRenderer({
                     Confirmation ID: {confirmedRegistrationId}
                   </span>
                 )}
-                <span className="block mt-1">
-                  Total Wonderla Tickets Allocated: <strong>{totalTickets}</strong>.
-                </span>
+                {hasTicketSummarySection && (
+                  <span className="block mt-1">
+                    Total Wonderla Tickets Allocated: <strong>{totalTickets}</strong>.
+                  </span>
+                )}
               </p>
             </div>
           ) : (
@@ -288,7 +322,8 @@ export function DynamicFormRenderer({
                     );
                   }
 
-                  const compMeta = componentLookup[f.componentKey] || {};
+                  const compMeta: Partial<IComponent> =
+                    resolveComponentFromLookup(componentLookup, f.componentKey) || {};
                   const fieldProps: Partial<IComponent> = {
                     ...compMeta,
                     key: f.fieldKey,
@@ -320,64 +355,23 @@ export function DynamicFormRenderer({
               </div>
 
               {/* Wonderla Sub-Cards for Employee and Spouse Tickets */}
-              <div className="space-y-4 pt-2">
-                {/* Employee Ticket Details Sub-Card */}
-                <div className="rounded-xl border border-[#e5ddef] dark:border-purple-900 p-5 bg-[#faf7fe] dark:bg-purple-950/20 space-y-4">
-                  <h4 className="text-sm font-bold text-[#4b267d] dark:text-purple-300">
-                    Employee Details
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
-                    <div>
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                        Employee Name
-                      </label>
-                      <input
-                        type="text"
-                        readOnly
-                        value={String(formValues['name'] || formValues['employeeName'] || '')}
-                        placeholder="Mirrored from Name above"
-                        className="w-full text-xs font-semibold px-3 py-2 rounded-lg bg-[#f1ecf8] dark:bg-purple-900/40 text-[#32145e] dark:text-purple-200 border border-purple-200 dark:border-purple-800 outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                        Height Eligibility
-                      </label>
-                      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#e7f6ec] text-[#16803c]">
-                        ABOVE 75 CM
-                      </span>
-                    </div>
-                    <div>
-                      <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                        Wonderla Ticket Required? <span className="text-rose-500">*</span>
-                      </label>
-                      <select
-                        value={String(formValues['employeeTicket'] || 'Yes')}
-                        onChange={(e) => handleValueChange('employeeTicket', e.target.value)}
-                        className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-                      >
-                        <option value="Yes">Yes</option>
-                        <option value="No">No</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Spouse Ticket Details Sub-Card (Conditional) */}
-                {hasSpouse && (
+              {hasTicketDetailsSection && (
+                <div className="space-y-4 pt-2">
+                  {/* Employee Ticket Details Sub-Card */}
                   <div className="rounded-xl border border-[#e5ddef] dark:border-purple-900 p-5 bg-[#faf7fe] dark:bg-purple-950/20 space-y-4">
                     <h4 className="text-sm font-bold text-[#4b267d] dark:text-purple-300">
-                      Spouse / Partner Details
+                      Employee Details
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
                       <div>
                         <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
-                          Spouse Name
+                          Employee Name
                         </label>
                         <input
                           type="text"
                           readOnly
-                          value={String(formValues['spouseName'] || '')}
+                          value={String(formValues['name'] || formValues['employeeName'] || '')}
+                          placeholder="Mirrored from Name above"
                           className="w-full text-xs font-semibold px-3 py-2 rounded-lg bg-[#f1ecf8] dark:bg-purple-900/40 text-[#32145e] dark:text-purple-200 border border-purple-200 dark:border-purple-800 outline-none"
                         />
                       </div>
@@ -394,8 +388,8 @@ export function DynamicFormRenderer({
                           Wonderla Ticket Required? <span className="text-rose-500">*</span>
                         </label>
                         <select
-                          value={String(formValues['spouseTicket'] || 'Yes')}
-                          onChange={(e) => handleValueChange('spouseTicket', e.target.value)}
+                          value={String(formValues['employeeTicket'] || 'Yes')}
+                          onChange={(e) => handleValueChange('employeeTicket', e.target.value)}
                           className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                         >
                           <option value="Yes">Yes</option>
@@ -404,8 +398,51 @@ export function DynamicFormRenderer({
                       </div>
                     </div>
                   </div>
-                )}
-              </div>
+
+                  {/* Spouse Ticket Details Sub-Card (Conditional) */}
+                  {hasSpouse && (
+                    <div className="rounded-xl border border-[#e5ddef] dark:border-purple-900 p-5 bg-[#faf7fe] dark:bg-purple-950/20 space-y-4">
+                      <h4 className="text-sm font-bold text-[#4b267d] dark:text-purple-300">
+                        Spouse / Partner Details
+                      </h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+                        <div>
+                          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                            Spouse Name
+                          </label>
+                          <input
+                            type="text"
+                            readOnly
+                            value={String(formValues['spouseName'] || '')}
+                            className="w-full text-xs font-semibold px-3 py-2 rounded-lg bg-[#f1ecf8] dark:bg-purple-900/40 text-[#32145e] dark:text-purple-200 border border-purple-200 dark:border-purple-800 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                            Height Eligibility
+                          </label>
+                          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#e7f6ec] text-[#16803c]">
+                            ABOVE 75 CM
+                          </span>
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                            Wonderla Ticket Required? <span className="text-rose-500">*</span>
+                          </label>
+                          <select
+                            value={String(formValues['spouseTicket'] || 'Yes')}
+                            onChange={(e) => handleValueChange('spouseTicket', e.target.value)}
+                            className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                          >
+                            <option value="Yes">Yes</option>
+                            <option value="No">No</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Dynamic Child Cards (if bringing kids) */}
               {isBringingKids && validKids.length > 0 && (
@@ -499,36 +536,38 @@ export function DynamicFormRenderer({
               )}
 
               {/* Exact Wonderla Ticket Summary Card */}
-              <div className="rounded-xl border-2 border-[#60339b] overflow-hidden text-sm">
-                <div className="flex justify-between items-center px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-[#eee6f6] dark:border-slate-700">
-                  <span className="text-slate-700 dark:text-slate-300">Employee Ticket Required</span>
-                  <strong className="text-[#32145e] dark:text-purple-300">
-                    {String(employeeTicketVal || '—')}
-                  </strong>
+              {hasTicketSummarySection && (
+                <div className="rounded-xl border-2 border-[#60339b] overflow-hidden text-sm">
+                  <div className="flex justify-between items-center px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-[#eee6f6] dark:border-slate-700">
+                    <span className="text-slate-700 dark:text-slate-300">Employee Ticket Required</span>
+                    <strong className="text-[#32145e] dark:text-purple-300">
+                      {String(employeeTicketVal || '—')}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between items-center px-4 py-2.5 bg-white dark:bg-slate-900 border-b border-[#eee6f6] dark:border-slate-700">
+                    <span className="text-slate-700 dark:text-slate-300">Spouse Ticket Required</span>
+                    <strong className="text-[#32145e] dark:text-purple-300">
+                      {hasSpouse ? String(spouseTicketVal || '—') : 'No (not attending)'}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between items-center px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-[#eee6f6] dark:border-slate-700">
+                    <span className="text-slate-700 dark:text-slate-300">Total Number of Kids</span>
+                    <strong className="text-[#32145e] dark:text-purple-300">{validKids.length}</strong>
+                  </div>
+                  <div className="flex justify-between items-center px-4 py-2.5 bg-white dark:bg-slate-900 border-b border-[#eee6f6] dark:border-slate-700">
+                    <span className="text-slate-700 dark:text-slate-300">Kids Above 75 CM</span>
+                    <strong className="text-[#32145e] dark:text-purple-300">{calcKidsAbove}</strong>
+                  </div>
+                  <div className="flex justify-between items-center px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-[#eee6f6] dark:border-slate-700">
+                    <span className="text-slate-700 dark:text-slate-300">Kids Below 75 CM</span>
+                    <strong className="text-[#32145e] dark:text-purple-300">{calcKidsBelow}</strong>
+                  </div>
+                  <div className="flex justify-between items-center px-4 py-3 bg-[#54258b] text-white font-bold text-base">
+                    <span>Total Wonderla Tickets Required</span>
+                    <span className="text-xl font-extrabold">{totalTickets}</span>
+                  </div>
                 </div>
-                <div className="flex justify-between items-center px-4 py-2.5 bg-white dark:bg-slate-900 border-b border-[#eee6f6] dark:border-slate-700">
-                  <span className="text-slate-700 dark:text-slate-300">Spouse Ticket Required</span>
-                  <strong className="text-[#32145e] dark:text-purple-300">
-                    {hasSpouse ? String(spouseTicketVal || '—') : 'No (not attending)'}
-                  </strong>
-                </div>
-                <div className="flex justify-between items-center px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-[#eee6f6] dark:border-slate-700">
-                  <span className="text-slate-700 dark:text-slate-300">Total Number of Kids</span>
-                  <strong className="text-[#32145e] dark:text-purple-300">{validKids.length}</strong>
-                </div>
-                <div className="flex justify-between items-center px-4 py-2.5 bg-white dark:bg-slate-900 border-b border-[#eee6f6] dark:border-slate-700">
-                  <span className="text-slate-700 dark:text-slate-300">Kids Above 75 CM</span>
-                  <strong className="text-[#32145e] dark:text-purple-300">{calcKidsAbove}</strong>
-                </div>
-                <div className="flex justify-between items-center px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-[#eee6f6] dark:border-slate-700">
-                  <span className="text-slate-700 dark:text-slate-300">Kids Below 75 CM</span>
-                  <strong className="text-[#32145e] dark:text-purple-300">{calcKidsBelow}</strong>
-                </div>
-                <div className="flex justify-between items-center px-4 py-3 bg-[#54258b] text-white font-bold text-base">
-                  <span>Total Wonderla Tickets Required</span>
-                  <span className="text-xl font-extrabold">{totalTickets}</span>
-                </div>
-              </div>
+              )}
 
               {/* Submit Button */}
               <div className="pt-4">

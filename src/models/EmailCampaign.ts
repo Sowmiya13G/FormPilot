@@ -9,6 +9,10 @@ export interface IEmailCampaignDocument extends Document {
   registrationUrl: string;
   fallbackText?: string;
   recipients: string[];
+  ccRecipients?: string[];
+  clientGroupId?: string;
+  clientName?: string;
+  signatureHtml?: string;
   sender?: string;
   status: CampaignStatus;
   sentCount: number;
@@ -67,9 +71,25 @@ const EmailCampaignSchema = new Schema<IEmailCampaignDocument>(
       required: true,
       default: [],
     },
+    ccRecipients: {
+      type: [String],
+      default: [],
+    },
+    clientGroupId: {
+      type: String,
+      trim: true,
+    },
+    clientName: {
+      type: String,
+      trim: true,
+    },
+    signatureHtml: {
+      type: String,
+    },
     sender: {
       type: String,
       trim: true,
+      default: 'info.sowmiyag@gmail.com',
     },
     status: {
       type: String,
