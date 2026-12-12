@@ -3,15 +3,9 @@ import RegistrationsClient from '@/features/registrations/RegistrationsClient';
 import { loadRegistrations } from '@/features/registrations/server';
 
 async function RegistrationsDataLoader() {
-  const { registrations, total, distinctEvents } = await loadRegistrations();
+  const { events } = await loadRegistrations();
 
-  return (
-    <RegistrationsClient
-      initialRegistrations={registrations}
-      initialTotal={total}
-      distinctEvents={distinctEvents}
-    />
-  );
+  return <RegistrationsClient initialEvents={events} />;
 }
 
 export default function RegistrationsPage() {

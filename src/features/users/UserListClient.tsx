@@ -108,7 +108,7 @@ export function UserListClient({ initialUsers }: UserListClientProps) {
             Authorized Users
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Manage administrative Google accounts and assign granular permissions.
+            Manage user accounts, credentials, and assign granular permissions.
           </p>
         </div>
         <Button onClick={() => setIsInviteOpen(true)} className="shrink-0 font-medium">

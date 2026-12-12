@@ -1,18 +1,45 @@
 import { IRegistrationTemplate, IComponent } from '@/types';
+import { wonderlaTemplateDefinition } from '@/features/templates/wonderla-template.definition';
 import { compileEmbeddedCss } from './embedded-css';
 import { compileEmbeddedRuntimeJs } from './embedded-runtime-js';
 import { generateWonderlaHtml } from './generate-wonderla-html';
+
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
+function isPristineWonderlaTemplate(template: IRegistrationTemplate): boolean {
+  const isWonderla =
+    template.slug === 'wonderla-bandhan-13-2' ||
+    template.eventName.toLowerCase().includes('bandhan');
+
+  if (!isWonderla) return false;
+
+  return (
+    stableStringify(template.fields) ===
+    stableStringify(wonderlaTemplateDefinition.fields || [])
+  );
+}
 
 export function generateStandaloneHtml(
   template: IRegistrationTemplate,
   components: IComponent[],
   publicApiBaseUrl: string
 ): string {
-  // If the template is the Wonderla Bandhan template, use the specialized pixel-perfect layout
-  if (
-    template.slug === 'wonderla-bandhan-13-2' ||
-    template.eventName.toLowerCase().includes('bandhan')
-  ) {
+  // Keep the pixel-perfect Wonderla layout only while the template still matches
+  // the master definition. Any added, removed, or edited field is rendered from
+  // the live template fields so previews and downloads stay in sync with the builder.
+  if (isPristineWonderlaTemplate(template)) {
     return generateWonderlaHtml(template, publicApiBaseUrl);
   }
 

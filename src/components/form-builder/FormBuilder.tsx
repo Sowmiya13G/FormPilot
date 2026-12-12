@@ -55,6 +55,11 @@ export function FormBuilder({
   const [eventName, setEventName] = useState(initialTemplate?.eventName || '');
   const [slug, setSlug] = useState(initialTemplate?.slug || '');
   const [description, setDescription] = useState(initialTemplate?.description || '');
+  const eventDateValue = (() => {
+    if (!initialTemplate?.eventDate) return '';
+    const parsed = new Date(initialTemplate.eventDate);
+    return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
+  })();
   const [status, setStatus] = useState(initialTemplate?.status || 'DRAFT');
   const [version, setVersion] = useState(initialTemplate?.version || 1);
   const [fields, setFields] = useState<ITemplateField[]>(initialTemplate?.fields || []);
@@ -149,10 +154,10 @@ export function FormBuilder({
     showNotification('success', `Updated configuration for "${updatedField.fieldKey}"`);
   };
 
-  const handleSaveDraft = async () => {
+  const persistTemplate = async (options?: { silentSuccess?: boolean }): Promise<boolean> => {
     if (!eventName.trim() || !slug.trim()) {
       showNotification('error', 'Event Name and Unique Slug are required.');
-      return;
+      return false;
     }
 
     setIsLoading(true);
@@ -182,15 +187,42 @@ export function FormBuilder({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save template');
 
-      showNotification('success', 'Template draft saved successfully');
+      if (!options?.silentSuccess) {
+        showNotification('success', 'Template draft saved successfully');
+      }
       if (!isEditing && data.data?._id) {
         router.push(`/registration-templates/${data.data._id}`);
       }
+      return true;
     } catch (err) {
       showNotification('error', err instanceof Error ? err.message : 'An error occurred');
+      return false;
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSaveDraft = () => persistTemplate();
+
+  const handleOpenStandalonePreview = async () => {
+    const saved = await persistTemplate({ silentSuccess: true });
+    if (saved) {
+      setIsPreviewModalOpen(true);
+    }
+  };
+
+  const handleDownloadHtml = async () => {
+    if (!initialTemplate?._id) return;
+
+    const saved = await persistTemplate({ silentSuccess: true });
+    if (!saved) return;
+
+    const link = document.createElement('a');
+    link.href = `/api/templates/${initialTemplate._id}/export?t=${Date.now()}`;
+    link.download = `${slug || 'registration'}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   };
 
   const handlePublish = async () => {
@@ -203,6 +235,9 @@ export function FormBuilder({
       showNotification('error', 'Cannot publish a form with 0 fields.');
       return;
     }
+
+    const saved = await persistTemplate({ silentSuccess: true });
+    if (!saved) return;
 
     setIsLoading(true);
     try {
@@ -257,22 +292,24 @@ export function FormBuilder({
               <Button
                 variant="outline"
                 size="md"
-                onClick={() => setIsPreviewModalOpen(true)}
-                title="Preview standalone HTML in iframe"
+                onClick={handleOpenStandalonePreview}
+                disabled={isLoading}
+                title="Save current changes and preview standalone HTML in iframe"
               >
                 <Code2 className="w-4 h-4 mr-1.5 text-blue-600" />
                 Standalone Preview
               </Button>
 
-              <a
-                href={`/api/templates/${initialTemplate._id}/export`}
-                download={`${slug || 'registration'}.html`}
-                className="inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-xs"
-                title="Download single-file standalone HTML"
+              <button
+                type="button"
+                onClick={handleDownloadHtml}
+                disabled={isLoading}
+                className="inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Save current changes and download single-file standalone HTML"
               >
                 <Download className="w-4 h-4 mr-1.5 text-emerald-600" />
                 Download HTML
-              </a>
+              </button>
             </>
           )}
 
@@ -300,7 +337,7 @@ export function FormBuilder({
 
       {/* Basic Metadata Card */}
       <Card className="p-5">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           <div className="space-y-1.5">
             <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Event Title <span className="text-rose-500">*</span>
@@ -339,6 +376,21 @@ export function FormBuilder({
               placeholder="e.g. Annual partner convention and amusement park passes"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white"
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Event Date
+            </label>
+            <input
+              type="date"
+              disabled
+              value={eventDateValue}
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 px-3.5 py-2 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed"
+            />
+            <p className="text-[11px] text-slate-400">
+              Display only. This date is not part of the registration form.
+            </p>
           </div>
         </div>
       </Card>
@@ -535,6 +587,7 @@ export function FormBuilder({
             theme={theme}
             eventName={eventName || 'Event Form Preview'}
             description={description}
+            eventDate={eventDateValue || undefined}
             componentLookup={componentLookup}
           />
         </div>

@@ -16,49 +16,131 @@ import {
   X,
   Copy,
   Check,
+  CalendarDays,
+  ArrowLeft,
+  ArrowRight,
+  Ticket,
+  Inbox,
+  Loader2,
 } from 'lucide-react';
 import Card from '@/components/ui/Card';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
-import { IRegistration, SyncStatus } from '@/types';
+import { IRegistration, IRegistrationEventSummary, SyncStatus } from '@/types';
 import { fetchRegistrations as fetchRegistrationsPage } from './api';
 
 interface RegistrationsClientProps {
-  initialRegistrations: IRegistration[];
-  initialTotal: number;
-  distinctEvents: string[];
+  initialEvents: IRegistrationEventSummary[];
 }
 
-export function RegistrationsClient({
-  initialRegistrations,
-  initialTotal,
-  distinctEvents,
-}: RegistrationsClientProps) {
-  const [registrations, setRegistrations] = useState<IRegistration[]>(initialRegistrations);
-  const [total, setTotal] = useState(initialTotal);
+type EventTab = 'UPCOMING' | 'COMPLETED';
+
+interface TableFilters {
+  search: string;
+  status: string;
+  sheetsSyncStatus: string;
+}
+
+const DEFAULT_FILTERS: TableFilters = {
+  search: '',
+  status: 'All',
+  sheetsSyncStatus: 'All',
+};
+
+function formatEventDate(value?: string): string {
+  if (!value) return 'Date not set';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Date not set';
+  return date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function formatDateTime(value?: string): string {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function dateValue(event: IRegistrationEventSummary): number | null {
+  if (!event.eventDate) return null;
+  const date = new Date(event.eventDate);
+  return Number.isNaN(date.getTime()) ? null : date.getTime();
+}
+
+export function RegistrationsClient({ initialEvents }: RegistrationsClientProps) {
+  const [events] = useState<IRegistrationEventSummary[]>(initialEvents);
+  const [activeTab, setActiveTab] = useState<EventTab>(() =>
+    initialEvents.some((event) => !event.isCompleted) ? 'UPCOMING' : 'COMPLETED'
+  );
+
+  const [selectedEvent, setSelectedEvent] = useState<IRegistrationEventSummary | null>(null);
+  const [registrations, setRegistrations] = useState<IRegistration[]>([]);
+  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [selectedEvent, setSelectedEvent] = useState('All');
-  const [selectedStatus, setSelectedStatus] = useState('All');
-  const [selectedSheetsSync, setSelectedSheetsSync] = useState('All');
+  const [filters, setFilters] = useState<TableFilters>(DEFAULT_FILTERS);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedRegistration, setSelectedRegistration] = useState<IRegistration | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const fetchRegistrations = async (newPage: number) => {
+  const upcomingEvents = events
+    .filter((event) => !event.isCompleted)
+    .sort((a, b) => {
+      const aDate = dateValue(a);
+      const bDate = dateValue(b);
+      if (aDate === null && bDate === null) return a.eventName.localeCompare(b.eventName);
+      if (aDate === null) return 1;
+      if (bDate === null) return -1;
+      return aDate - bDate;
+    });
+
+  const completedEvents = events
+    .filter((event) => event.isCompleted)
+    .sort((a, b) => {
+      const aDate = dateValue(a);
+      const bDate = dateValue(b);
+      if (aDate === null && bDate === null) return a.eventName.localeCompare(b.eventName);
+      if (aDate === null) return 1;
+      if (bDate === null) return -1;
+      return bDate - aDate;
+    });
+
+  const totalRegistrations = events.reduce(
+    (sum, event) => sum + event.registrationCount,
+    0
+  );
+
+  const loadEventRegistrations = async (
+    event: IRegistrationEventSummary,
+    nextPage: number,
+    nextFilters: TableFilters
+  ) => {
     setIsLoading(true);
     try {
       const result = await fetchRegistrationsPage({
-        page: newPage,
+        page: nextPage,
         limit: 20,
-        search: search.trim() || undefined,
-        eventName: selectedEvent !== 'All' ? selectedEvent : undefined,
-        status: selectedStatus !== 'All' ? selectedStatus : undefined,
-        sheetsSyncStatus: selectedSheetsSync !== 'All' ? selectedSheetsSync : undefined,
+        templateId: event.templateId,
+        eventName: event.templateId ? undefined : event.eventName,
+        search: nextFilters.search.trim() || undefined,
+        status: nextFilters.status !== 'All' ? nextFilters.status : undefined,
+        sheetsSyncStatus:
+          nextFilters.sheetsSyncStatus !== 'All'
+            ? nextFilters.sheetsSyncStatus
+            : undefined,
       });
       setRegistrations(result.registrations);
       setTotal(result.total);
-      setPage(newPage);
+      setPage(nextPage);
     } catch (err) {
       console.error(err);
     } finally {
@@ -66,9 +148,36 @@ export function RegistrationsClient({
     }
   };
 
+  const handleOpenEvent = (event: IRegistrationEventSummary) => {
+    setSelectedEvent(event);
+    setFilters(DEFAULT_FILTERS);
+    setRegistrations([]);
+    setTotal(0);
+    setPage(1);
+    void loadEventRegistrations(event, 1, DEFAULT_FILTERS);
+  };
+
+  const handleBackToEvents = () => {
+    setSelectedEvent(null);
+    setRegistrations([]);
+    setTotal(0);
+    setPage(1);
+    setFilters(DEFAULT_FILTERS);
+  };
+
+  const handleFilterChange = (key: keyof TableFilters, value: string) => {
+    const next = { ...filters, [key]: value };
+    setFilters(next);
+    if (selectedEvent) {
+      void loadEventRegistrations(selectedEvent, 1, next);
+    }
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchRegistrations(1);
+    if (selectedEvent) {
+      void loadEventRegistrations(selectedEvent, 1, filters);
+    }
   };
 
   const handleCopyId = (id: string) => {
@@ -109,243 +218,418 @@ export function RegistrationsClient({
     }
   };
 
+  const tabs: Array<{
+    key: EventTab;
+    label: string;
+    icon: typeof Clock;
+    events: IRegistrationEventSummary[];
+  }> = [
+    { key: 'UPCOMING', label: 'Upcoming', icon: Clock, events: upcomingEvents },
+    { key: 'COMPLETED', label: 'Completed', icon: CheckCircle2, events: completedEvents },
+  ];
+
+  const visibleEvents = activeTab === 'UPCOMING' ? upcomingEvents : completedEvents;
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Incoming Registrations
+            {selectedEvent ? selectedEvent.eventName : 'Incoming Registrations'}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Real-time public registrations, automated ticket calculations, and sync status tracking.
+            {selectedEvent
+              ? 'Registered attendee list, ticket allocation, and sync status for this event.'
+              : 'Select an event to view its registered attendees and sync status.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Badge variant="default" className="px-3 py-1 font-mono text-xs">
-            {total} Total Registrations
-          </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedEvent ? (
+            <Button variant="outline" size="sm" onClick={handleBackToEvents}>
+              <ArrowLeft className="w-4 h-4 mr-1" />
+              All Events
+            </Button>
+          ) : (
+            <>
+              <Badge variant="default" className="px-3 py-1 font-mono text-xs">
+                {events.length} Events
+              </Badge>
+              <Badge variant="default" className="px-3 py-1 font-mono text-xs">
+                {totalRegistrations} Registrations
+              </Badge>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <Card className="p-4">
-        <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-4 relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by ID, Name, Email, Mobile..."
-              className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
-            />
+      {!selectedEvent ? (
+        <>
+          {/* Upcoming / Completed Tabs */}
+          <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors ${
+                    isActive
+                      ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                      : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
+                  <span
+                    className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
+                      isActive
+                        ? 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
+                        : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                    }`}
+                  >
+                    {tab.events.length}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="md:col-span-3">
-            <select
-              value={selectedEvent}
-              onChange={(e) => {
-                setSelectedEvent(e.target.value);
-                setTimeout(() => fetchRegistrations(1), 0);
-              }}
-              className="w-full py-2 px-3 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-            >
-              <option value="All">All Events</option>
-              {distinctEvents.map((evt) => (
-                <option key={evt} value={evt}>
-                  {evt}
-                </option>
+          {/* Event Cards */}
+          {visibleEvents.length === 0 ? (
+            <Card className="p-12">
+              <div className="text-center text-slate-400">
+                <Inbox className="w-10 h-10 mx-auto mb-3 text-slate-300" />
+                <p className="text-sm font-medium">
+                  No {activeTab === 'UPCOMING' ? 'upcoming' : 'completed'} events with
+                  registrations yet.
+                </p>
+              </div>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {visibleEvents.map((event) => (
+                <button
+                  key={event.key}
+                  type="button"
+                  onClick={() => handleOpenEvent(event)}
+                  className="group text-left rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-800 transition-all"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                        {event.eventName}
+                      </h3>
+                      <span className="mt-1 inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        <CalendarDays className="w-3.5 h-3.5" />
+                        {formatEventDate(event.eventDate)}
+                      </span>
+                    </div>
+                    <Badge variant={event.isCompleted ? 'default' : 'success'}>
+                      {event.isCompleted ? 'Completed' : 'Upcoming'}
+                    </Badge>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 px-2 py-2">
+                      <span className="block text-base font-bold text-slate-900 dark:text-white">
+                        {event.registrationCount}
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Registrations
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 px-2 py-2">
+                      <span className="block text-base font-bold text-slate-900 dark:text-white">
+                        {event.totalTickets}
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Tickets
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 px-2 py-2">
+                      <span className="block text-base font-bold text-amber-600 dark:text-amber-400">
+                        {event.pendingCount}
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Pending
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between text-xs">
+                    <span className="text-slate-400">
+                      Latest: {formatDateTime(event.latestRegistrationAt)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400">
+                      View registrations
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    </span>
+                  </div>
+                </button>
               ))}
-            </select>
-          </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {/* Selected Event Summary */}
+          <Card className="p-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div>
+                <span className="text-[11px] font-medium text-slate-400 block">Event Date</span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {formatEventDate(selectedEvent.eventDate)}
+                </span>
+              </div>
+              <div>
+                <span className="text-[11px] font-medium text-slate-400 block">Registrations</span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {selectedEvent.registrationCount}
+                </span>
+              </div>
+              <div>
+                <span className="text-[11px] font-medium text-slate-400 block">Total Tickets</span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {selectedEvent.totalTickets}
+                </span>
+              </div>
+              <div>
+                <span className="text-[11px] font-medium text-slate-400 block">Status</span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {selectedEvent.isCompleted ? 'Completed' : 'Upcoming'}
+                </span>
+              </div>
+            </div>
+          </Card>
 
-          <div className="md:col-span-2">
-            <select
-              value={selectedSheetsSync}
-              onChange={(e) => {
-                setSelectedSheetsSync(e.target.value);
-                setTimeout(() => fetchRegistrations(1), 0);
-              }}
-              className="w-full py-2 px-3 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-            >
-              <option value="All">All Sync Status</option>
-              <option value="SYNCED">Sheets: Synced</option>
-              <option value="PENDING">Sheets: Pending</option>
-              <option value="FAILED">Sheets: Failed</option>
-            </select>
-          </div>
+          {/* Filter and Search Bar */}
+          <Card className="p-4">
+            <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <div className="md:col-span-6 relative">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={filters.search}
+                  onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+                  placeholder="Search by ID, Name, Email, Mobile..."
+                  className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
 
-          <div className="md:col-span-2">
-            <select
-              value={selectedStatus}
-              onChange={(e) => {
-                setSelectedStatus(e.target.value);
-                setTimeout(() => fetchRegistrations(1), 0);
-              }}
-              className="w-full py-2 px-3 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
-            >
-              <option value="All">All Statuses</option>
-              <option value="CONFIRMED">Confirmed</option>
-              <option value="PENDING">Pending</option>
-              <option value="REJECTED">Rejected</option>
-            </select>
-          </div>
+              <div className="md:col-span-3">
+                <select
+                  value={filters.sheetsSyncStatus}
+                  onChange={(e) => handleFilterChange('sheetsSyncStatus', e.target.value)}
+                  className="w-full py-2 px-3 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  <option value="All">All Sync Status</option>
+                  <option value="SYNCED">Sheets: Synced</option>
+                  <option value="PENDING">Sheets: Pending</option>
+                  <option value="FAILED">Sheets: Failed</option>
+                </select>
+              </div>
 
-          <div className="md:col-span-1">
-            <Button type="submit" variant="primary" size="md" className="w-full" isLoading={isLoading}>
-              <Filter className="w-4 h-4" />
-            </Button>
-          </div>
-        </form>
-      </Card>
+              <div className="md:col-span-2">
+                <select
+                  value={filters.status}
+                  onChange={(e) => handleFilterChange('status', e.target.value)}
+                  className="w-full py-2 px-3 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  <option value="All">All Statuses</option>
+                  <option value="CONFIRMED">Confirmed</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="REJECTED">Rejected</option>
+                </select>
+              </div>
 
-      {/* Registrations Table */}
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-700 dark:text-slate-300">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-700">
-              <tr>
-                <th className="px-5 py-3.5">Registration ID</th>
-                <th className="px-5 py-3.5">Event</th>
-                <th className="px-5 py-3.5">Attendee</th>
-                <th className="px-5 py-3.5 text-center">Tickets</th>
-                <th className="px-5 py-3.5">Sheets Sync</th>
-                <th className="px-5 py-3.5">Drive Sync</th>
-                <th className="px-5 py-3.5">Submitted</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {registrations.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-slate-400">
-                    <FileText className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                    No registrations found matching your query.
-                  </td>
-                </tr>
-              ) : (
-                registrations.map((reg) => {
-                  const attendeeName =
-                    String(reg.data?.employeeName || reg.data?.name || 'Attendee');
-                  const attendeeEmail = String(reg.data?.email || '-');
-                  const attendeePhone = String(
-                    reg.data?.contactNumber || reg.data?.mobile || ''
-                  );
+              <div className="md:col-span-1">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  className="w-full"
+                  isLoading={isLoading}
+                >
+                  <Filter className="w-4 h-4" />
+                </Button>
+              </div>
+            </form>
+          </Card>
 
-                  return (
-                    <tr
-                      key={reg.registrationId}
-                      className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors"
-                    >
-                      <td className="px-5 py-3.5 whitespace-nowrap font-mono text-xs font-semibold text-slate-900 dark:text-white">
-                        <div className="flex items-center gap-1.5">
-                          <span>{reg.registrationId}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyId(reg.registrationId)}
-                            className="text-slate-400 hover:text-blue-600 transition"
-                            title="Copy ID"
-                          >
-                            {copiedId === reg.registrationId ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      </td>
-
-                      <td className="px-5 py-3.5 whitespace-nowrap font-medium text-slate-900 dark:text-white">
-                        {reg.eventName}
-                      </td>
-
-                      <td className="px-5 py-3.5">
-                        <div className="font-semibold text-slate-900 dark:text-white">
-                          {attendeeName}
-                        </div>
-                        <div className="text-xs text-slate-400">
-                          {attendeeEmail} {attendeePhone && `• ${attendeePhone}`}
-                        </div>
-                      </td>
-
-                      <td className="px-5 py-3.5 text-center whitespace-nowrap">
-                        <span
-                          className="inline-flex items-center justify-center font-bold px-2.5 py-0.5 rounded-full text-xs bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
-                          title={`Employee: ${reg.ticketSummary?.employeeTickets || 0}, Spouse: ${reg.ticketSummary?.spouseTickets || 0}, Kids: ${reg.ticketSummary?.kidsTickets || 0}`}
-                        >
-                          {reg.ticketSummary?.totalTickets ?? 1} Tickets
-                        </span>
-                      </td>
-
-                      <td className="px-5 py-3.5 whitespace-nowrap">
-                        {getSyncBadge(reg.sheetsSyncStatus)}
-                      </td>
-
-                      <td className="px-5 py-3.5 whitespace-nowrap">
-                        {getSyncBadge(reg.driveSyncStatus)}
-                      </td>
-
-                      <td className="px-5 py-3.5 whitespace-nowrap text-xs text-slate-500">
-                        {new Date(reg.createdAt).toLocaleDateString('en-IN', {
-                          day: '2-digit',
-                          month: 'short',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </td>
-
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedRegistration(reg)}
-                          className="text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40"
-                          title="View Full Details"
-                        >
-                          <Eye className="w-4 h-4 mr-1" />
-                          View
-                        </Button>
+          {/* Registrations Table */}
+          <Card className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm text-slate-700 dark:text-slate-300">
+                <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <th className="px-5 py-3.5">Registration ID</th>
+                    <th className="px-5 py-3.5">Attendee</th>
+                    <th className="px-5 py-3.5 text-center">Tickets</th>
+                    <th className="px-5 py-3.5">Sheets Sync</th>
+                    <th className="px-5 py-3.5">Drive Sync</th>
+                    <th className="px-5 py-3.5">Submitted</th>
+                    <th className="px-5 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
+                        <Loader2 className="w-6 h-6 mx-auto mb-2 animate-spin text-blue-600" />
+                        Loading registrations...
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                  ) : registrations.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
+                        <FileText className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                        No registrations found matching your query.
+                      </td>
+                    </tr>
+                  ) : (
+                    registrations.map((reg) => {
+                      const attendeeName = String(
+                        reg.data?.employeeName || reg.data?.name || 'Attendee'
+                      );
+                      const attendeeEmail = String(reg.data?.email || '-');
+                      const attendeePhone = String(
+                        reg.data?.contactNumber || reg.data?.mobile || ''
+                      );
 
-        {/* Pagination Footer */}
-        {total > 20 && (
-          <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <span className="text-xs text-slate-500">
-              Showing page {page} of {Math.ceil(total / 20)} ({total} registrations)
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1 || isLoading}
-                onClick={() => fetchRegistrations(page - 1)}
-              >
-                <ChevronLeft className="w-4 h-4 mr-1" />
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page * 20 >= total || isLoading}
-                onClick={() => fetchRegistrations(page + 1)}
-              >
-                Next
-                <ChevronRight className="w-4 h-4 ml-1" />
-              </Button>
+                      return (
+                        <tr
+                          key={reg.registrationId}
+                          className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors"
+                        >
+                          <td className="px-5 py-3.5 whitespace-nowrap font-mono text-xs font-semibold text-slate-900 dark:text-white">
+                            <div className="flex items-center gap-1.5">
+                              <span>{reg.registrationId}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyId(reg.registrationId)}
+                                className="text-slate-400 hover:text-blue-600 transition"
+                                title="Copy ID"
+                              >
+                                {copiedId === reg.registrationId ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          </td>
+
+                          <td className="px-5 py-3.5">
+                            <div className="font-semibold text-slate-900 dark:text-white">
+                              {attendeeName}
+                            </div>
+                            <div className="text-xs text-slate-400">
+                              {attendeeEmail} {attendeePhone && `• ${attendeePhone}`}
+                            </div>
+                          </td>
+
+                          <td className="px-5 py-3.5 text-center whitespace-nowrap">
+                            <span
+                              className="inline-flex items-center justify-center font-bold px-2.5 py-0.5 rounded-full text-xs bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300"
+                              title={`Employee: ${reg.ticketSummary?.employeeTickets || 0}, Spouse: ${reg.ticketSummary?.spouseTickets || 0}, Kids: ${reg.ticketSummary?.kidsTickets || 0}`}
+                            >
+                              {reg.ticketSummary?.totalTickets ?? 1} Tickets
+                            </span>
+                          </td>
+
+                          <td className="px-5 py-3.5 whitespace-nowrap">
+                            {getSyncBadge(reg.sheetsSyncStatus)}
+                          </td>
+
+                          <td className="px-5 py-3.5 whitespace-nowrap">
+                            {getSyncBadge(reg.driveSyncStatus)}
+                          </td>
+
+                          <td className="px-5 py-3.5 whitespace-nowrap text-xs text-slate-500">
+                            {formatDateTime(String(reg.createdAt))}
+                          </td>
+
+                          <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setSelectedRegistration(reg)}
+                              className="text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                              title="View Full Details"
+                            >
+                              <Eye className="w-4 h-4 mr-1" />
+                              View
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
+
+            {/* Pagination Footer */}
+            {!isLoading && total > 20 && (
+              <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <span className="text-xs text-slate-500">
+                  Showing page {page} of {Math.ceil(total / 20)} ({total} registrations)
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page <= 1 || isLoading}
+                    onClick={() =>
+                      selectedEvent &&
+                      void loadEventRegistrations(selectedEvent, page - 1, filters)
+                    }
+                  >
+                    <ChevronLeft className="w-4 h-4 mr-1" />
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page * 20 >= total || isLoading}
+                    onClick={() =>
+                      selectedEvent &&
+                      void loadEventRegistrations(selectedEvent, page + 1, filters)
+                    }
+                  >
+                    Next
+                    <ChevronRight className="w-4 h-4 ml-1" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Card>
+
+          {/* Summary strip */}
+          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5">
+              <Ticket className="w-3.5 h-3.5 text-blue-600" />
+              {selectedEvent.totalTickets} tickets issued
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+              {selectedEvent.confirmedCount} confirmed
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-amber-600" />
+              {selectedEvent.pendingCount} pending
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+              {selectedEvent.rejectedCount} rejected
+            </span>
           </div>
-        )}
-      </Card>
+        </>
+      )}
 
       {/* Registration Details Modal / Drawer */}
       {selectedRegistration && (

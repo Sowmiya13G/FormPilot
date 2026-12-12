@@ -7,6 +7,10 @@ export const inviteUserSchema = z.object({
     .toLowerCase()
     .trim(),
   name: z.string().trim().min(1, 'Name is required').optional(),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password is too long'),
   role: z.enum(['ADMIN', 'EDITOR', 'VIEWER'], {
     message: 'Role must be ADMIN, EDITOR, or VIEWER',
   }).default('VIEWER'),

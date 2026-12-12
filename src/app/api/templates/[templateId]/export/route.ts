@@ -44,7 +44,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const template: IRegistrationTemplate = JSON.parse(JSON.stringify(rawTemplate));
 
     const rawComponents = await Component.find(
-      withOrgScope({ active: true }, orgId, isDefaultOrg)
+      withOrgScope({ active: { $ne: false } }, orgId, isDefaultOrg)
     ).lean();
     const components: IComponent[] = JSON.parse(JSON.stringify(rawComponents));
 
@@ -57,12 +57,13 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const standaloneHtml = generateStandaloneHtml(template, components, publicApiBaseUrl);
 
     const filename = `${template.slug}-registration.html`;
+    const isInlinePreview = req.nextUrl.searchParams.get('inline') === '1';
 
     return new NextResponse(standaloneHtml, {
       status: 200,
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${filename}"`,
+        'Content-Disposition': `${isInlinePreview ? 'inline' : 'attachment'}; filename="${filename}"`,
         'Cache-Control': 'no-store, max-age=0',
       },
     });

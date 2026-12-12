@@ -14,6 +14,7 @@ import {
   Layers,
   Download,
   Globe,
+  CalendarDays,
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import Badge from '@/components/ui/Badge';
@@ -190,6 +191,16 @@ export function RegistrationTemplateListClient({
                     <span className="font-medium bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
                       v{template.version}
                     </span>
+                    {template.eventDate && (
+                      <span className="inline-flex items-center gap-1 font-medium bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                        <CalendarDays className="w-3 h-3 text-indigo-600" />
+                        {new Date(template.eventDate).toLocaleDateString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </span>
+                    )}
                     {template.spreadsheetId && (
                       <span className="font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full">
                         Sheets linked

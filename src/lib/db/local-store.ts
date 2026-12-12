@@ -138,41 +138,47 @@ export class LocalQuery<T> {
     return this;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private applyProjection(doc: any): any {
     if (!this.projection || !doc || typeof doc !== 'object') return doc;
-    const out: any = { ...doc };
 
     if (typeof this.projection === 'string') {
       const fields = this.projection.split(/\s+/).map((f) => f.trim()).filter(Boolean);
       const excludes = fields.filter((f) => f.startsWith('-')).map((f) => f.slice(1));
-      const includes = fields.filter((f) => !f.startsWith('-'));
+      // `+field` means "include a normally hidden field" without restricting the
+      // rest of the document; local documents already contain every field.
+      const includes = fields.filter((f) => !f.startsWith('-') && !f.startsWith('+'));
+
       if (includes.length > 0) {
-        const projected: any = {};
+        const projected: Record<string, unknown> = {};
         // always preserve _id unless explicitly excluded
-        if (!excludes.includes('_id') && '_id' in out) projected._id = out._id;
-        for (const f of includes) projected[f] = (out as any)[f];
+        if (!excludes.includes('_id') && '_id' in doc) projected._id = doc._id;
+        for (const f of includes) projected[f] = doc[f];
         return projected;
       }
+
+      // Exclusion-only projections mutate the wrapped document so that helper
+      // methods like `save()` (defined as non-enumerable) are preserved.
       for (const f of excludes) {
-        delete out[f];
+        delete doc[f];
       }
-      return out;
+      return doc;
     }
 
     const entries = Object.entries(this.projection);
     const hasIncludes = entries.some(([, v]) => v === 1 || v === true);
     if (hasIncludes) {
-      const projected: any = {};
+      const projected: Record<string, unknown> = {};
       for (const [k, v] of entries) {
-        if (v === 1 || v === true) projected[k] = (out as any)[k];
+        if (v === 1 || v === true) projected[k] = doc[k];
       }
-      if (!entries.some(([k]) => k === '_id') && '_id' in out) projected._id = out._id;
+      if (!entries.some(([k]) => k === '_id') && '_id' in doc) projected._id = doc._id;
       return projected;
     }
     for (const [k, v] of entries) {
-      if (v === 0 || v === false) delete out[k];
+      if (v === 0 || v === false) delete doc[k];
     }
-    return out;
+    return doc;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

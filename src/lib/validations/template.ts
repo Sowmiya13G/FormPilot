@@ -56,6 +56,10 @@ export const createTemplateSchema = z.object({
     .regex(/^[a-z0-9-]+$/, 'Slug must only contain lowercase letters, numbers, and hyphens')
     .toLowerCase(),
   description: z.string().trim().optional(),
+  eventDate: z.preprocess(
+    (value) => (value === '' || value === null ? undefined : value),
+    z.coerce.date().optional()
+  ),
   fields: z.array(templateFieldSchema).default([]),
   theme: themeConfigSchema.optional(),
   allowedOrigins: z.array(z.string().trim()).optional(),

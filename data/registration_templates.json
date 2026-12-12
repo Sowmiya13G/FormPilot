@@ -2,7 +2,7 @@
   {
     "_id": "ccfe0c77198ca887156d03b8",
     "createdAt": "2026-11-08T12:26:13.857Z",
-    "updatedAt": "2026-11-08T12:41:56.878Z",
+    "updatedAt": "2026-12-12T10:32:33.861Z",
     "eventName": "BANDHAN 13.2",
     "slug": "wonderla-bandhan-13-2",
     "description": "Please fill in the details below to complete your registration.",
@@ -159,108 +159,15 @@
             }
           ]
         }
-      },
-      {
-        "componentKey": "sectionTicketDetails",
-        "fieldKey": "sectionTicketDetails",
-        "label": "Wonderla Ticket Details",
-        "required": false,
-        "order": 12,
-        "width": "full"
-      },
-      {
-        "componentKey": "employeeTicket",
-        "fieldKey": "employeeTicket",
-        "label": "Wonderla Ticket Required?",
-        "required": true,
-        "order": 13,
-        "width": "half"
-      },
-      {
-        "componentKey": "spouseTicket",
-        "fieldKey": "spouseTicket",
-        "label": "Wonderla Ticket Required?",
-        "required": true,
-        "order": 14,
-        "width": "half",
-        "conditionalConfig": {
-          "action": "show",
-          "matchType": "all",
-          "rules": [
-            {
-              "fieldKey": "spouseName",
-              "operator": "isNotEmpty"
-            }
-          ]
-        }
-      },
-      {
-        "componentKey": "sectionKidsDetails",
-        "fieldKey": "sectionKidsDetails",
-        "label": "Kids Details",
-        "required": false,
-        "order": 15,
-        "width": "full"
-      },
-      {
-        "componentKey": "kids",
-        "fieldKey": "kids",
-        "label": "Are you bringing kids to Wonderla?",
-        "required": true,
-        "order": 16,
-        "width": "half"
-      },
-      {
-        "componentKey": "kidsCount",
-        "fieldKey": "kidsCount",
-        "label": "How many kids are accompanying you?",
-        "required": true,
-        "order": 17,
-        "width": "half",
-        "conditionalConfig": {
-          "action": "show",
-          "matchType": "all",
-          "rules": [
-            {
-              "fieldKey": "kids",
-              "operator": "equals",
-              "value": "Yes"
-            }
-          ]
-        }
-      },
-      {
-        "componentKey": "kidsDetails",
-        "fieldKey": "kidsDetails",
-        "label": "Kids Details (Max 3 children)",
-        "helpText": "Each child requires Name, Age (0–17), Height Eligibility, and Wonderla Ticket choice.",
-        "required": false,
-        "order": 18,
-        "width": "full",
-        "conditionalConfig": {
-          "action": "show",
-          "matchType": "all",
-          "rules": [
-            {
-              "fieldKey": "kids",
-              "operator": "equals",
-              "value": "Yes"
-            }
-          ]
-        }
-      },
-      {
-        "componentKey": "sectionTicketSummary",
-        "fieldKey": "sectionTicketSummary",
-        "label": "Wonderla Ticket Summary",
-        "required": false,
-        "order": 19,
-        "width": "full"
       }
     ],
     "status": "PUBLISHED",
-    "version": 1,
-    "publishedAt": "2026-11-08T12:26:13.857Z",
-    "createdBy": "system-seed"
+    "version": 3,
+    "publishedAt": "2026-12-12T09:57:50.095Z",
+    "createdBy": "system-seed",
+    "eventDate": "2026-12-20T00:00:00.000Z",
+    "updatedBy": "admin@formpilot.com",
+    "driveFolderId": "",
+    "spreadsheetId": ""
   }
 ]

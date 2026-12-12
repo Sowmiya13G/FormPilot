@@ -12,6 +12,7 @@
     "test:unit": "vitest run",
     "seed:admins": "tsx scripts/seed-admins.ts",
     "seed:wonderla": "tsx scripts/seed-wonderla-template.ts",
+    "seed:mock": "tsx scripts/seed-local-mock.ts",
     "db:push": "tsx scripts/migrate-local-to-db.ts"
   },
   "dependencies": {

@@ -31,6 +31,8 @@ const envSchema = z.object({
   ALLOWED_PUBLIC_ORIGINS: z.string().optional(),
   UPLOAD_MAX_BYTES: z.string().optional(),
   INITIAL_ADMIN_EMAILS: z.string().optional(),
+  SIGNUP_DEFAULT_ROLE: z.enum(['ADMIN', 'EDITOR', 'VIEWER']).optional(),
+  SEED_USER_PASSWORD: z.string().optional(),
   ALLOW_DEV_ADMIN: booleanString,
 });
 

@@ -25,7 +25,7 @@ async function PublicRegisterLoader({ params }: PageProps) {
     notFound();
   }
 
-  const rawComponents = await Component.find({ active: true }).lean();
+  const rawComponents = await Component.find({ active: { $ne: false } }).lean();
 
   const template: IRegistrationTemplate = JSON.parse(JSON.stringify(rawTemplate));
   const components: IComponent[] = JSON.parse(JSON.stringify(rawComponents));
@@ -44,6 +44,7 @@ async function PublicRegisterLoader({ params }: PageProps) {
         slug={template.slug}
         templateId={template._id}
         description={template.description}
+        eventDate={template.eventDate ? String(template.eventDate) : undefined}
         componentLookup={componentLookup}
       />
       <div className="mt-8 text-center text-xs text-slate-400">

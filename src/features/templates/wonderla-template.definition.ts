@@ -291,6 +291,7 @@ export const wonderlaTemplateDefinition: CreateTemplateInput = {
   eventName: 'BANDHAN 13.2',
   slug: 'wonderla-bandhan-13-2',
   description: 'Please fill in the details below to complete your registration.',
+  eventDate: new Date('2026-12-20T00:00:00.000Z'),
   theme: {
     primaryColor: '#54258b', // Wonderla Bandhan Purple
     backgroundColor: '#1f0d43', // Deep Purple Dark

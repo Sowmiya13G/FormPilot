@@ -1,1 +1,91 @@
-[]
+[
+  {
+    "_id": "bb7957ab5e71db64c467407d",
+    "orgId": "b16bb4ea45049db744d8a17c",
+    "subject": "You're Invited: BANDHAN 13.2 at Wonderla",
+    "body": "<h2>BANDHAN 13.2 is here!</h2><p>Dear Team,</p><p>We are delighted to invite you and your family to <strong>BANDHAN 13.2</strong> at Wonderla. Please complete your registration using the button below so we can arrange your passes, transport and refreshments.</p><p>Warm regards,<br/>Wonderla Events Team</p>",
+    "bannerImageUrl": "https://vibrationevents.in/register/images/bandhanNovBG.png",
+    "registrationUrl": "http://localhost:3000/register/wonderla-bandhan-13-2",
+    "recipients": [
+      "rahul.sharma@example.com",
+      "ananya.iyer@example.com",
+      "vikram.nair@example.com",
+      "sneha.reddy@example.com",
+      "arjun.menon@example.com",
+      "priyanka.das@example.com",
+      "karthik.rao@example.com",
+      "meera.krishnan@example.com",
+      "aditya.verma@example.com",
+      "dinesh.kumar@example.com"
+    ],
+    "sender": "events@wonderla.com",
+    "status": "SENT",
+    "sentCount": 10,
+    "failedCount": 0,
+    "providerMessageIds": [
+      "gmail-mock-6f94ec3cc0",
+      "gmail-mock-72e633de85"
+    ],
+    "errorDetails": [],
+    "sentAt": "2026-12-09T18:05:00.000Z",
+    "createdBy": "admin@wonderla.com",
+    "createdAt": "2026-12-09T17:30:00.000Z",
+    "updatedAt": "2026-12-09T18:05:00.000Z"
+  },
+  {
+    "_id": "5009793ad7d4c73e3aee932a",
+    "orgId": "b16bb4ea45049db744d8a17c",
+    "subject": "BANDHAN 13.2 — Last Chance to Register",
+    "body": "<h2>Final call for BANDHAN 13.2</h2><p>Registrations close soon. If you have not yet registered for Wonderla, please do so now.</p><p>— Wonderla Events Team</p>",
+    "bannerImageUrl": "https://vibrationevents.in/register/images/bandhanNovBG.png",
+    "registrationUrl": "http://localhost:3000/register/wonderla-bandhan-13-2",
+    "recipients": [
+      "rahul.sharma@example.com",
+      "ananya.iyer@example.com",
+      "vikram.nair@example.com",
+      "sneha.reddy@example.com",
+      "arjun.menon@example.com"
+    ],
+    "sender": "events@wonderla.com",
+    "status": "PARTIALLY_SENT",
+    "sentCount": 3,
+    "failedCount": 2,
+    "providerMessageIds": [
+      "gmail-mock-48a3aefca0",
+      "gmail-mock-7989a0278c"
+    ],
+    "errorDetails": [
+      {
+        "recipient": "sneha.reddy@example.com",
+        "error": "550 5.1.1 Recipient address rejected: user unknown",
+        "timestamp": "2026-12-06T18:40:00.000Z"
+      },
+      {
+        "recipient": "arjun.menon@example.com",
+        "error": "Gmail quota exceeded for the day",
+        "timestamp": "2026-12-06T18:40:00.000Z"
+      }
+    ],
+    "sentAt": "2026-12-06T18:40:00.000Z",
+    "createdBy": "owner@wonderla.com",
+    "createdAt": "2026-12-06T17:50:00.000Z",
+    "updatedAt": "2026-12-06T18:40:00.000Z"
+  },
+  {
+    "_id": "d3b35e64b017f7f52e9df10e",
+    "orgId": "b16bb4ea45049db744d8a17c",
+    "subject": "Reminder: Complete your BANDHAN 13.2 registration",
+    "body": "<h2>Still need to register?</h2><p>This is a friendly reminder to complete your BANDHAN 13.2 registration for Wonderla.</p>",
+    "registrationUrl": "http://localhost:3000/register/wonderla-bandhan-13-2",
+    "recipients": [],
+    "sender": "",
+    "status": "DRAFT",
+    "sentCount": 0,
+    "failedCount": 0,
+    "providerMessageIds": [],
+    "errorDetails": [],
+    "createdBy": "editor@wonderla.com",
+    "createdAt": "2026-12-11T09:20:00.000Z",
+    "updatedAt": "2026-12-11T09:20:00.000Z"
+  }
+]

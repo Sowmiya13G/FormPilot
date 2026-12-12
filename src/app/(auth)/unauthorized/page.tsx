@@ -19,12 +19,12 @@ export default function UnauthorizedPage() {
             <div className="space-y-2">
               <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Access Denied</h1>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Your Google account is not allowlisted to access the Registration Management Platform, or your account has been deactivated.
+                Your account is inactive or you do not have permission to access the Registration Management Platform.
               </p>
             </div>
 
             <div className="rounded-lg bg-slate-100 dark:bg-slate-800/60 p-3.5 text-xs text-slate-600 dark:text-slate-300 text-left">
-              If you require administrative access, please contact the platform administrator to add your email address to the authorized users list.
+              If you require access, please contact the platform administrator to activate your account or adjust your permissions.
             </div>
 
             <Link href="/login" className="block">

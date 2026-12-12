@@ -27,53 +27,28 @@ declare module '@auth/core/jwt' {
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user }) {
       if (!user.email) return false;
       const normalizedEmail = user.email.toLowerCase().trim();
 
       try {
         await connectToDatabase();
 
-        const initialAdmins = (process.env.INITIAL_ADMIN_EMAILS || '')
-          .split(',')
-          .map((e) => e.trim().toLowerCase())
-          .filter(Boolean);
+        const dbUser = await User.findOne({ email: normalizedEmail });
 
-        let dbUser = await User.findOne({ email: normalizedEmail });
-
-        if (!dbUser) {
-          const isInitialAdmin = initialAdmins.includes(normalizedEmail);
-          if (!isInitialAdmin) {
-            // Not allowlisted
-            return '/unauthorized';
-          }
-
-          // Auto-bootstrap initial admin
-          dbUser = await User.create({
-            email: normalizedEmail,
-            name: user.name || 'System Admin',
-            image: user.image || undefined,
-            role: 'ADMIN',
-            active: true,
-            authProvider: account?.provider || 'google',
-            providerSubject: account?.providerAccountId,
-            lastLoginAt: new Date(),
-            createdBy: 'initial-bootstrap',
-          });
-        } else {
-          if (!dbUser.active) {
-            return '/unauthorized';
-          }
-
-          dbUser.lastLoginAt = new Date();
-          if (user.image && user.image !== dbUser.image) {
-            dbUser.image = user.image;
-          }
-          await dbUser.save();
+        // Authorization for credentials happens in the provider's `authorize`
+        // callback. This guard keeps sessions tied to an active DB record.
+        if (!dbUser || !dbUser.active) {
+          return false;
         }
 
         user.id = dbUser._id.toString();
         user.role = dbUser.role;
+
+        if (user.image === undefined && dbUser.image) {
+          user.image = dbUser.image;
+        }
+
         return true;
       } catch (error) {
         console.error('Error during signIn callback:', error);

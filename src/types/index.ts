@@ -156,6 +156,7 @@ export interface IRegistrationTemplate {
   eventName: string;
   slug: string;
   description?: string;
+  eventDate?: Date;
   status: TemplateStatus;
   version: number;
   fields: ITemplateField[];
@@ -174,6 +175,22 @@ export interface IRegistrationTemplate {
 
 export type RegistrationStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED';
 export type SyncStatus = 'PENDING' | 'SYNCED' | 'FAILED' | 'SKIPPED';
+
+export interface IRegistrationEventSummary {
+  key: string;
+  templateId?: string;
+  eventName: string;
+  slug?: string;
+  eventDate?: string;
+  templateStatus?: TemplateStatus;
+  registrationCount: number;
+  pendingCount: number;
+  confirmedCount: number;
+  rejectedCount: number;
+  totalTickets: number;
+  latestRegistrationAt: string;
+  isCompleted: boolean;
+}
 
 export interface ITicketSummary {
   employeeTickets: number;

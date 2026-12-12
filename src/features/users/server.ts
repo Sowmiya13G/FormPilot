@@ -8,7 +8,7 @@ export async function loadUsers(): Promise<IUser[]> {
   await connectDB();
 
   const rawUsers = await User.find({})
-    .select('-__v')
+    .select('-__v -passwordHash')
     .sort({ createdAt: -1 })
     .lean();
 

@@ -1,0 +1,38 @@
+[
+  {
+    "_id": "86c65b6d888c166907f41c93",
+    "userId": "14ca3c1ec197c56b0121357b",
+    "orgId": "b16bb4ea45049db744d8a17c",
+    "role": "ADMIN",
+    "active": true,
+    "createdAt": "2026-11-16T10:15:00.000Z",
+    "updatedAt": "2026-11-16T10:15:00.000Z"
+  },
+  {
+    "_id": "84bd991d86d2a2d25b11a55d",
+    "userId": "beabdde7b9deb62f7915f3dc",
+    "orgId": "b16bb4ea45049db744d8a17c",
+    "role": "ADMIN",
+    "active": true,
+    "createdAt": "2026-11-16T10:15:00.000Z",
+    "updatedAt": "2026-11-16T10:15:00.000Z"
+  },
+  {
+    "_id": "6b14a518cdc2e65576209bef",
+    "userId": "c69f8561c72008b7c942ddb3",
+    "orgId": "b16bb4ea45049db744d8a17c",
+    "role": "EDITOR",
+    "active": true,
+    "createdAt": "2026-11-16T10:15:00.000Z",
+    "updatedAt": "2026-11-16T10:15:00.000Z"
+  },
+  {
+    "_id": "abe60a9788d63802524a9bb5",
+    "userId": "e4acc8a819217de786c46abb",
+    "orgId": "b16bb4ea45049db744d8a17c",
+    "role": "VIEWER",
+    "active": true,
+    "createdAt": "2026-11-16T10:15:00.000Z",
+    "updatedAt": "2026-11-16T10:15:00.000Z"
+  }
+]

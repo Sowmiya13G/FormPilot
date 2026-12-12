@@ -26,7 +26,7 @@ async function EditTemplateDataLoader({ params }: PageProps) {
     notFound();
   }
 
-  const rawComponents = await Component.find({ active: true })
+  const rawComponents = await Component.find({ active: { $ne: false } })
     .sort({ category: 1, label: 1 })
     .lean();
 

@@ -5,7 +5,7 @@ import { ITemplateField, IThemeConfig, IComponent } from '@/types';
 import FieldRenderer from '@/components/dynamic-form/FieldRenderer';
 import { isFieldVisible } from '@/components/dynamic-form/evaluateCondition';
 import Card from '@/components/ui/Card';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { CheckCircle2, AlertCircle, CalendarDays } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
 
 interface DynamicFormRendererProps {
@@ -15,6 +15,7 @@ interface DynamicFormRendererProps {
   slug?: string;
   templateId?: string;
   description?: string;
+  eventDate?: string;
   componentLookup?: Record<string, IComponent>;
   onSubmitSimulation?: (values: Record<string, unknown>) => void;
 }
@@ -26,6 +27,7 @@ export function DynamicFormRenderer({
   slug,
   templateId,
   description,
+  eventDate,
   componentLookup = {},
   onSubmitSimulation,
 }: DynamicFormRendererProps) {
@@ -43,6 +45,18 @@ export function DynamicFormRenderer({
 
   const { toast } = useToast();
   const primaryColor = theme.primaryColor || '#54258b';
+
+  const eventDateLabel = (() => {
+    if (!eventDate) return null;
+    const parsed = new Date(eventDate);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return parsed.toLocaleDateString('en-IN', {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  })();
 
   // Handle value change with conditional field clearing & mirroring
   const handleValueChange = (fieldKey: string, val: unknown) => {
@@ -212,6 +226,12 @@ export function DynamicFormRenderer({
             <h2 className="text-2xl font-bold text-[#32145e] dark:text-purple-300">
               Event Registration
             </h2>
+            {eventDateLabel && (
+              <p className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-purple-700 dark:text-purple-300">
+                <CalendarDays className="w-3.5 h-3.5" />
+                {eventDateLabel}
+              </p>
+            )}
             <p className="text-sm text-slate-600 dark:text-slate-400">
               {description || 'Please fill in the details below to complete your registration.'}
             </p>

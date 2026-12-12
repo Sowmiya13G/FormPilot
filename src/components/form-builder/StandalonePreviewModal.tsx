@@ -21,6 +21,7 @@ export function StandalonePreviewModal({
   if (!isOpen) return null;
 
   const exportUrl = `/api/templates/${templateId}/export`;
+  const previewUrl = `${exportUrl}?inline=1`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
@@ -102,7 +103,7 @@ export function StandalonePreviewModal({
             }`}
           >
             <iframe
-              src={exportUrl}
+              src={previewUrl}
               title="Standalone Form Simulation"
               className="w-full h-full border-0"
               sandbox="allow-scripts allow-forms allow-same-origin allow-modals"

@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20', 10)));
     const search = searchParams.get('search')?.trim() || '';
     const templateId = searchParams.get('templateId')?.trim() || '';
+    const eventName = searchParams.get('eventName')?.trim() || '';
     const status = searchParams.get('status')?.trim() || '';
     const sheetsSyncStatus = searchParams.get('sheetsSyncStatus')?.trim() || '';
     const driveSyncStatus = searchParams.get('driveSyncStatus')?.trim() || '';
@@ -30,6 +31,10 @@ export async function GET(request: NextRequest) {
 
     if (templateId) {
       filter.templateId = templateId;
+    }
+
+    if (eventName) {
+      filter.eventName = eventName;
     }
 
     if (status && status !== 'All') {

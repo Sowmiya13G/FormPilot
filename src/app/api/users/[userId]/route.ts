@@ -99,7 +99,13 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json({
       success: true,
-      data: targetUser,
+      data: {
+        _id: targetUser._id.toString(),
+        email: targetUser.email,
+        name: targetUser.name,
+        role: targetUser.role,
+        active: targetUser.active,
+      },
       message: 'User updated successfully',
     });
   } catch (error) {

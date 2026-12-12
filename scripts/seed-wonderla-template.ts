@@ -21,10 +21,10 @@ async function seedWonderla() {
   for (const comp of wonderlaComponents) {
     const existing = await Component.findOne({ key: comp.key });
     if (!existing) {
-      await Component.create(comp);
+      await Component.create({ ...comp, active: true });
       console.log(`  ✓ Created component: ${comp.label} (${comp.key})`);
     } else {
-      Object.assign(existing, comp);
+      Object.assign(existing, comp, { active: true });
       await existing.save();
       console.log(`  ✓ Updated component: ${comp.label} (${comp.key})`);
     }

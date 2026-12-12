@@ -16,6 +16,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess }: InviteUserModalP
   const { toast } = useToast();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>('VIEWER');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +32,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess }: InviteUserModalP
       const res = await fetch('/api/users', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name: name.trim() || undefined, role }),
+        body: JSON.stringify({ email, name: name.trim() || undefined, password, role }),
       });
 
       const data = await res.json();
@@ -40,9 +41,10 @@ export function InviteUserModal({ isOpen, onClose, onSuccess }: InviteUserModalP
         throw new Error(data.error || 'Failed to add user');
       }
 
-      toast.success(`User ${email} invited as ${role}`);
+      toast.success(`User ${email} created as ${role}`);
       setEmail('');
       setName('');
+      setPassword('');
       setRole('VIEWER');
       onSuccess();
       onClose();
@@ -87,7 +89,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess }: InviteUserModalP
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Google Email Address <span className="text-rose-500">*</span>
+              Email Address <span className="text-rose-500">*</span>
             </label>
             <input
               type="email"
@@ -98,7 +100,7 @@ export function InviteUserModal({ isOpen, onClose, onSuccess }: InviteUserModalP
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <p className="text-xs text-slate-400">
-              User will log in using this verified Google account.
+              User will sign in with this email address.
             </p>
           </div>
 
@@ -113,6 +115,25 @@ export function InviteUserModal({ isOpen, onClose, onSuccess }: InviteUserModalP
               placeholder="e.g. Sowmiya Narayanan"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Temporary Password <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="At least 8 characters"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            <p className="text-xs text-slate-400">
+              Share this password with the user so they can sign in.
+            </p>
           </div>
 
           <div className="space-y-1.5">

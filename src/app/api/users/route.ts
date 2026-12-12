@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectToDatabase from '@/lib/db/mongoose';
 import User from '@/models/User';
 import { requireAdmin, handleAuthError } from '@/lib/auth/permissions';
+import { hashPassword } from '@/lib/auth/password';
 import { inviteUserSchema } from '@/lib/validations/user';
 import { logAudit } from '@/lib/audit';
 
@@ -11,7 +12,7 @@ export async function GET() {
     await connectToDatabase();
 
     const users = await User.find({})
-      .select('-__v')
+      .select('-__v -passwordHash')
       .sort({ createdAt: -1 })
       .lean();
 
@@ -43,7 +44,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { email, name, role } = parsed.data;
+    const { email, name, password, role } = parsed.data;
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
@@ -57,12 +58,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const passwordHash = await hashPassword(password);
+
     const newUser = await User.create({
       email,
       name: name || email.split('@')[0],
       role,
       active: true,
-      authProvider: 'google',
+      authProvider: 'credentials',
+      passwordHash,
       createdBy: admin.email,
     });
 
@@ -82,8 +86,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        data: newUser,
-        message: 'User successfully authorized',
+        data: {
+          _id: newUser._id.toString(),
+          email: newUser.email,
+          name: newUser.name,
+          role: newUser.role,
+          active: newUser.active,
+        },
+        message: 'User successfully created',
       },
       { status: 201 }
     );

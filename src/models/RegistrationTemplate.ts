@@ -13,6 +13,7 @@ export interface IRegistrationTemplateDocument extends Document {
   eventName: string;
   slug: string;
   description?: string;
+  eventDate?: Date;
   status: TemplateStatus;
   version: number;
   fields: ITemplateField[];
@@ -101,6 +102,9 @@ const RegistrationTemplateSchema = new Schema<IRegistrationTemplateDocument>(
     description: {
       type: String,
       trim: true,
+    },
+    eventDate: {
+      type: Date,
     },
     status: {
       type: String,

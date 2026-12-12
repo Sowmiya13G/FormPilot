@@ -5,8 +5,6 @@ export function generateWonderlaHtml(
   publicApiBaseUrl: string
 ): string {
   const submitUrl = `${publicApiBaseUrl.replace(/\/+$/, '')}/api/public/registrations`;
-  const appsScriptUrl =
-    'https://script.google.com/macros/s/AKfycbz_83N5hLSGyHc-uE2dbF2I2u0rz3cCSpHm1VQJUbGXh-KhO7IGh60JTdgU1JJq8oBU-g/exec';
 
   const logoUrl =
     template.theme?.logoUrl || 'https://vibrationevents.in/register/images/hitachi.png';
@@ -637,7 +635,6 @@ export function generateWonderlaHtml(
 
   <script>
     const SUBMIT_URL = "${submitUrl}";
-    const SCRIPT_URL = "${appsScriptUrl}";
 
     const MAX_FILE_BYTES = 5 * 1024 * 1024;
     const MAX_KIDS = 3;

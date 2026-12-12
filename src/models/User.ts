@@ -9,6 +9,7 @@ export interface IUserDocument extends Document {
   active: boolean;
   authProvider: string;
   providerSubject?: string;
+  passwordHash?: string;
   lastLoginAt?: Date;
   createdBy?: string;
   createdAt: Date;
@@ -50,6 +51,10 @@ const UserSchema = new Schema<IUserDocument>(
     },
     providerSubject: {
       type: String,
+    },
+    passwordHash: {
+      type: String,
+      select: false,
     },
     lastLoginAt: {
       type: Date,
