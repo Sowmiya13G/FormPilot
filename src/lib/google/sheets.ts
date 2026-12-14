@@ -1,4 +1,4 @@
-import { google } from 'googleapis';
+import { sheets as googleSheets } from '@googleapis/sheets';
 import { getAuthenticatedGoogleClient } from '@/lib/google/auth';
 import { findGoogleIntegration } from '@/lib/google/integration';
 import { safeGoogleErrorMessage } from '@/lib/google/errors';
@@ -11,7 +11,7 @@ import { IRegistrationDocument } from '@/models/Registration';
  */
 export async function getSheetsClient(orgId?: string) {
   const auth = await getAuthenticatedGoogleClient('sheets', orgId);
-  return google.sheets({ version: 'v4', auth });
+  return googleSheets({ version: 'v4', auth });
 }
 
 /**

@@ -1,4 +1,5 @@
-import { google } from 'googleapis';
+import { OAuth2Client } from 'google-auth-library';
+import { oauth2 as googleOauth2 } from '@googleapis/oauth2';
 import connectDB from '@/lib/db/mongoose';
 import Integration from '@/models/Integration';
 import { encrypt, decrypt } from '@/lib/crypto/encryption';
@@ -31,7 +32,7 @@ export function createOAuth2Client() {
     );
   }
 
-  return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+  return new OAuth2Client(clientId, clientSecret, redirectUri);
 }
 
 /**
@@ -57,7 +58,7 @@ export async function handleGoogleOAuthCallback(code: string, orgId?: string) {
   oauth2Client.setCredentials(tokens);
 
   // Fetch connected user profile email
-  const oauth2 = google.oauth2({ version: 'v2', auth: oauth2Client });
+  const oauth2 = googleOauth2({ version: 'v2', auth: oauth2Client });
   const userInfo = await oauth2.userinfo.get();
   const ownerEmail = userInfo.data.email || undefined;
 

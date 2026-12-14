@@ -1,4 +1,4 @@
-import { google } from 'googleapis';
+import { gmail as googleGmail } from '@googleapis/gmail';
 import { getAuthenticatedGoogleClient } from '@/lib/google/auth';
 import { safeGoogleErrorMessage } from '@/lib/google/errors';
 import connectDB from '@/lib/db/mongoose';
@@ -13,7 +13,7 @@ export const DEFAULT_SENDER_EMAIL = 'info.sowmiyag@gmail.com';
  */
 export async function getGmailClient(orgId?: string) {
   const auth = await getAuthenticatedGoogleClient('gmail', orgId);
-  return google.gmail({ version: 'v1', auth });
+  return googleGmail({ version: 'v1', auth });
 }
 
 export interface SendSingleEmailOptions {

@@ -1,5 +1,5 @@
 import { Readable } from 'stream';
-import { google } from 'googleapis';
+import { drive as googleDrive } from '@googleapis/drive';
 import { getAuthenticatedGoogleClient } from '@/lib/google/auth';
 import { findGoogleIntegration } from '@/lib/google/integration';
 import { safeGoogleErrorMessage } from '@/lib/google/errors';
@@ -9,7 +9,7 @@ import { safeGoogleErrorMessage } from '@/lib/google/errors';
  */
 export async function getDriveClient(orgId?: string) {
   const auth = await getAuthenticatedGoogleClient('drive', orgId);
-  return google.drive({ version: 'v3', auth });
+  return googleDrive({ version: 'v3', auth });
 }
 
 /**
