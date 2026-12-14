@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "a2ui": {
+      "commit": "5a8b77ae4cca0934a0f88a2b73a54e68bbef679c",
+      "computedHash": "d81fc592231bcc5800c48bbb81ff80a6cea5502673d0fcdacdac21249f231116",
+      "skillPath": "skills/a2ui/SKILL.md",
+      "source": "a2ui-project/a2ui",
+      "sourceType": "github"
+    },
+    "a2ui-migration": {
+      "commit": "5a8b77ae4cca0934a0f88a2b73a54e68bbef679c",
+      "computedHash": "aae8583d339587293e86bebad816e300eae54a98ab18f0a074a27526c900963b",
+      "skillPath": ".agents/skills/a2ui-migration/SKILL.md",
+      "source": "a2ui-project/a2ui",
+      "sourceType": "github"
+    },
+    "a2ui-triage-bot": {
+      "commit": "5a8b77ae4cca0934a0f88a2b73a54e68bbef679c",
+      "computedHash": "2fe5a3b78811195daa114eaa9283c66feb4d0bfc43895e4faec3118acb6222dd",
+      "skillPath": ".agents/skills/a2ui-triage-bot/SKILL.md",
+      "source": "a2ui-project/a2ui",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

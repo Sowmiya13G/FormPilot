@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import AdminSidebar from '@/components/layout/AdminSidebar';
 import AdminHeader from '@/components/layout/AdminHeader';
 import { SidebarProvider } from '@/context/SidebarContext';
@@ -14,6 +15,7 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
+  await connection();
   const user = await getCurrentUser();
   if (!user) {
     redirect('/login');
