@@ -421,6 +421,32 @@ export function compileEmbeddedRuntimeJs(
         if (regIdEl) {
           regIdEl.innerText = regId;
         }
+        if (result.data.qrEnabled && result.data.qrDataUrl && successScreen) {
+          var existingQr = document.getElementById('confirmedQrPass');
+          if (!existingQr) {
+            var qrBox = document.createElement('div');
+            qrBox.id = 'confirmedQrPass';
+            qrBox.style.cssText = 'margin-top:20px;display:inline-flex;flex-direction:column;align-items:center;gap:10px;padding:16px;border:1px solid #e2e8f0;border-radius:14px;background:#f8fafc;';
+            var img = document.createElement('img');
+            img.src = result.data.qrDataUrl;
+            img.alt = 'Event Entry QR Pass';
+            img.style.cssText = 'width:180px;height:180px;background:#fff;padding:8px;border-radius:10px;border:1px solid #e2e8f0;';
+            qrBox.appendChild(img);
+            if (result.data.qrCode) {
+              var codeEl = document.createElement('div');
+              codeEl.style.cssText = 'font-family:monospace;font-size:12px;font-weight:700;color:#334155;';
+              codeEl.innerText = result.data.qrCode;
+              qrBox.appendChild(codeEl);
+            }
+            var dl = document.createElement('a');
+            dl.href = result.data.qrDataUrl;
+            dl.download = (regId || 'event-pass') + '-qr.png';
+            dl.innerText = 'Download QR Pass';
+            dl.style.cssText = 'display:inline-block;padding:8px 16px;border-radius:8px;background:#54258b;color:#fff;font-size:12px;font-weight:700;text-decoration:none;';
+            qrBox.appendChild(dl);
+            successScreen.appendChild(qrBox);
+          }
+        }
         successScreen.style.display = 'block';
         window.scrollTo({ top: 0, behavior: 'smooth' });
       })

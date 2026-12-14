@@ -67,6 +67,7 @@ export const createTemplateSchema = z.object({
   spreadsheetId: z.string().trim().optional(),
   sheetTabId: z.string().trim().optional(),
   sheetMapping: z.record(z.string(), z.string()).optional(),
+  qrGenerationNeeded: z.boolean().optional().default(false),
 });
 
 export type CreateTemplateInput = z.infer<typeof createTemplateSchema>;

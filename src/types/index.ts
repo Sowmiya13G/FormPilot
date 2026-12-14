@@ -166,6 +166,7 @@ export interface IRegistrationTemplate {
   spreadsheetId?: string;
   sheetTabId?: string;
   sheetMapping?: Record<string, string>;
+  qrGenerationNeeded?: boolean;
   createdBy?: string;
   updatedBy?: string;
   publishedAt?: Date;
@@ -175,6 +176,7 @@ export interface IRegistrationTemplate {
 
 export type RegistrationStatus = 'PENDING' | 'CONFIRMED' | 'REJECTED';
 export type SyncStatus = 'PENDING' | 'SYNCED' | 'FAILED' | 'SKIPPED';
+export type AttendanceStatus = 'NOT_CHECKED_IN' | 'CHECKED_IN';
 
 export interface IRegistrationEventSummary {
   key: string;
@@ -314,6 +316,10 @@ export interface IRegistration {
   files?: IRegistrationFile[];
   ticketSummary: ITicketSummary;
   status: RegistrationStatus;
+  qrCode?: string;
+  attendanceStatus?: AttendanceStatus;
+  checkedInAt?: Date;
+  checkedInBy?: string;
   idempotencyKey: string;
   sheetsSyncStatus: 'PENDING' | 'SYNCED' | 'FAILED';
   driveSyncStatus: 'PENDING' | 'SYNCED' | 'FAILED' | 'SKIPPED';

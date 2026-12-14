@@ -94,6 +94,13 @@ export async function syncRegistrationToSheet(
     employeeTickets: 'Employee Tickets',
     spouseTickets: 'Spouse Tickets',
     kidsTickets: 'Kids Tickets',
+    ...(template.qrGenerationNeeded || registration.qrCode
+      ? {
+          qrCode: 'QR Code',
+          attendanceStatus: 'Attendance Status',
+          checkedInAt: 'Checked In At',
+        }
+      : {}),
     employeeName: 'Employee Name',
     email: 'Email',
     contactNumber: 'Contact Number',
@@ -174,6 +181,17 @@ export async function syncRegistrationToSheet(
     if (header === 'Kids Tickets' || mappedKey === 'kidsTickets') {
       return String(ticketSummary.kidsTickets ?? 0);
     }
+    if (header === 'QR Code' || mappedKey === 'qrCode') {
+      return sanitizeForSheet(registration.qrCode || '');
+    }
+    if (header === 'Attendance Status' || mappedKey === 'attendanceStatus') {
+      return sanitizeForSheet(registration.attendanceStatus || 'NOT_CHECKED_IN');
+    }
+    if (header === 'Checked In At' || mappedKey === 'checkedInAt') {
+      return registration.checkedInAt
+        ? sanitizeForSheet(new Date(registration.checkedInAt).toLocaleString('en-IN'))
+        : '';
+    }
 
     // Priority 2: Form field values
     const val = mappedKey ? data[mappedKey] : data[header];
@@ -216,6 +234,124 @@ export async function syncRegistrationToSheet(
     success: true,
     updatedRange: appendRes.data.updates?.updatedRange || undefined,
   };
+}
+
+export function columnIndexToA1(index: number): string {
+  let col = '';
+  let n = index + 1;
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    col = String.fromCharCode(65 + rem) + col;
+    n = Math.floor((n - 1) / 26);
+  }
+  return col;
+}
+
+/**
+ * Updates an existing registration row in Google Sheets to mark venue attendance.
+ */
+export async function markAttendanceInSheet(
+  template: IRegistrationTemplate,
+  registration: IRegistrationDocument,
+  orgId?: string
+): Promise<{ success: boolean; updatedCells?: number; reason?: string }> {
+  const scopedOrgId = orgId || template.orgId || registration.orgId;
+  let spreadsheetId = template.spreadsheetId;
+  const sheetTab = template.sheetTabId || 'Registrations';
+
+  if (!spreadsheetId) {
+    const integration = await findGoogleIntegration(scopedOrgId);
+    spreadsheetId = integration?.config?.defaultSpreadsheetId;
+  }
+
+  if (!spreadsheetId) {
+    return { success: false, reason: 'No Google Spreadsheet ID configured' };
+  }
+
+  const sheets = await getSheetsClient(scopedOrgId);
+  const safeTab = sheetTab.includes(' ') ? `'${sheetTab}'` : sheetTab;
+
+  let headers: string[] = await fetchSheetHeaders(spreadsheetId, sheetTab, scopedOrgId).catch(
+    () => [] as string[]
+  );
+  if (headers.length === 0) {
+    return { success: false, reason: 'Target sheet tab has no header row' };
+  }
+
+  const requiredCols = ['Attendance Status', 'Checked In At'];
+  const missingCols = requiredCols.filter((c) => !headers.includes(c));
+  if (missingCols.length > 0) {
+    await sheets.spreadsheets.values.append({
+      spreadsheetId,
+      range: `${safeTab}!1:1`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [missingCols] },
+    });
+    headers = [...headers, ...missingCols];
+  }
+
+  const regIdColIdx = headers.indexOf('Registration ID');
+  const qrColIdx = headers.indexOf('QR Code');
+  const attendanceColIdx = headers.indexOf('Attendance Status');
+  const checkedInAtColIdx = headers.indexOf('Checked In At');
+
+  if (regIdColIdx === -1 && qrColIdx === -1) {
+    return { success: false, reason: 'Neither Registration ID nor QR Code column found in sheet' };
+  }
+
+  const allRowsRes = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: `${safeTab}!A:ZZ`,
+  });
+  const rows = (allRowsRes.data.values || []) as string[][];
+
+  let targetRowNumber = -1;
+  for (let i = 1; i < rows.length; i++) {
+    const row = rows[i] || [];
+    const cellRegId = regIdColIdx >= 0 ? String(row[regIdColIdx] || '').trim() : '';
+    const cellQrCode = qrColIdx >= 0 ? String(row[qrColIdx] || '').trim() : '';
+    if (
+      (registration.qrCode && cellQrCode === registration.qrCode) ||
+      (registration.registrationId && cellRegId === registration.registrationId)
+    ) {
+      targetRowNumber = i + 1; // 1-based sheet row
+      break;
+    }
+  }
+
+  if (targetRowNumber === -1) {
+    return { success: false, reason: 'Registration row not found in Google Sheet' };
+  }
+
+  const checkedInStr = sanitizeForSheet(
+    new Date(registration.checkedInAt || new Date()).toLocaleString('en-IN')
+  );
+  const dataUpdates: Array<{ range: string; values: string[][] }> = [];
+
+  if (attendanceColIdx >= 0) {
+    dataUpdates.push({
+      range: `${safeTab}!${columnIndexToA1(attendanceColIdx)}${targetRowNumber}`,
+      values: [['CHECKED_IN']],
+    });
+  }
+  if (checkedInAtColIdx >= 0) {
+    dataUpdates.push({
+      range: `${safeTab}!${columnIndexToA1(checkedInAtColIdx)}${targetRowNumber}`,
+      values: [[checkedInStr]],
+    });
+  }
+
+  if (dataUpdates.length > 0) {
+    await sheets.spreadsheets.values.batchUpdate({
+      spreadsheetId,
+      requestBody: {
+        valueInputOption: 'USER_ENTERED',
+        data: dataUpdates,
+      },
+    });
+  }
+
+  return { success: true, updatedCells: dataUpdates.length };
 }
 
 /**

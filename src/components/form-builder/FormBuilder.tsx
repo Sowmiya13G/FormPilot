@@ -73,6 +73,9 @@ export function FormBuilder({
   const [sheetMapping, setSheetMapping] = useState<Record<string, string>>(
     initialTemplate?.sheetMapping || {}
   );
+  const [qrGenerationNeeded, setQrGenerationNeeded] = useState<boolean>(
+    Boolean(initialTemplate?.qrGenerationNeeded)
+  );
 
   const [configuringField, setConfiguringField] = useState<ITemplateField | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -173,6 +176,7 @@ export function FormBuilder({
         spreadsheetId,
         sheetTabId,
         sheetMapping,
+        qrGenerationNeeded,
       };
 
       const url = isEditing ? `/api/templates/${initialTemplate?._id}` : '/api/templates';
@@ -392,6 +396,25 @@ export function FormBuilder({
               Display only. This date is not part of the registration form.
             </p>
           </div>
+        </div>
+
+        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-4">
+          <label className="flex items-center gap-2.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={qrGenerationNeeded}
+              onChange={(e) => setQrGenerationNeeded(e.target.checked)}
+              className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            />
+            <div>
+              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
+                QR generation needed
+              </span>
+              <span className="text-[11px] text-slate-400">
+                Generate a unique QR pass with entered details on every registration for venue attendance scanning.
+              </span>
+            </div>
+          </label>
         </div>
       </Card>
 

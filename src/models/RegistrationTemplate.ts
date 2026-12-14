@@ -23,6 +23,7 @@ export interface IRegistrationTemplateDocument extends Document {
   spreadsheetId?: string;
   sheetTabId?: string;
   sheetMapping?: Record<string, string>; // fieldKey -> Sheet column header
+  qrGenerationNeeded: boolean;
   createdBy?: string;
   updatedBy?: string;
   publishedAt?: Date;
@@ -142,6 +143,10 @@ const RegistrationTemplateSchema = new Schema<IRegistrationTemplateDocument>(
       type: Map,
       of: String,
       default: () => new Map(),
+    },
+    qrGenerationNeeded: {
+      type: Boolean,
+      default: false,
     },
     createdBy: {
       type: String,

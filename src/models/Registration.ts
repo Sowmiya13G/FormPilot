@@ -1,5 +1,5 @@
 import mongoose, { Schema, Document, Model } from 'mongoose';
-import { RegistrationStatus, SyncStatus, ITicketSummary, IRegistrationFile, IIntegrationError } from '@/types';
+import { RegistrationStatus, SyncStatus, AttendanceStatus, ITicketSummary, IRegistrationFile, IIntegrationError } from '@/types';
 
 export interface IRegistrationDocument extends Document {
   orgId?: string;
@@ -11,6 +11,10 @@ export interface IRegistrationDocument extends Document {
   files: IRegistrationFile[];
   ticketSummary: ITicketSummary;
   status: RegistrationStatus;
+  qrCode?: string;
+  attendanceStatus: AttendanceStatus;
+  checkedInAt?: Date;
+  checkedInBy?: string;
   idempotencyKey: string;
   sheetsSyncStatus: SyncStatus;
   driveSyncStatus: SyncStatus;
@@ -112,6 +116,26 @@ const RegistrationSchema = new Schema<IRegistrationDocument>(
       enum: ['PENDING', 'CONFIRMED', 'REJECTED'],
       default: 'CONFIRMED',
       index: true,
+    },
+    qrCode: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+      index: true,
+    },
+    attendanceStatus: {
+      type: String,
+      enum: ['NOT_CHECKED_IN', 'CHECKED_IN'],
+      default: 'NOT_CHECKED_IN',
+      index: true,
+    },
+    checkedInAt: {
+      type: Date,
+    },
+    checkedInBy: {
+      type: String,
+      trim: true,
     },
     idempotencyKey: {
       type: String,

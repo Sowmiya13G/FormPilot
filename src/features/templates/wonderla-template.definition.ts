@@ -339,6 +339,7 @@ export const wonderlaTemplateDefinition: CreateTemplateInput = {
     fontFamily: 'Arial, Helvetica, sans-serif',
   },
   allowedOrigins: ['http://localhost:3000', 'https://vibrationevents.in'],
+  qrGenerationNeeded: false,
   sheetTabId: 'Registrations',
   sheetMapping: {
     name: 'Name',

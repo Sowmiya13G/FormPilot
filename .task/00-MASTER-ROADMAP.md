@@ -39,6 +39,7 @@ Eliminate manual HTML/CSS/JS form creation for client events by providing a web-
 | **10** | Email Campaign Composer & Gmail Integration | ✅ Completed | Gmail API send, clickable banner, fallback text, campaign logs | [Phase 10](./phase-10-email-composer-gmail.md) |
 | **11** | Settings, Integrations Hub & Audit Logging | ✅ Completed | Settings UI, integration test buttons, audit logs, credential crypto | [Phase 11](./phase-11-settings-integrations-audit.md) |
 | **12** | Security Hardening & Automated Testing | ✅ Completed | Rate limiting, CORS, CSRF, Vitest, Playwright, production build | [Phase 12](./phase-12-security-hardening-testing.md) |
+| **13** | QR Generation & Venue Attendance Check-In | ✅ Completed | Form QR toggle, unique QR pass generation, Scan QR venue check-in (DB + Sheet) | [Phase 13](./phase-13-qr-generation-and-venue-checkin.md) |
 
 ---
 

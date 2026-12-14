@@ -8,6 +8,11 @@ import { validateRegistrationData } from '@/lib/validations/registration';
 import { uploadFileToDrive } from '@/lib/google/drive';
 import { syncRegistrationToSheet } from '@/lib/google/sheets';
 import { safeGoogleErrorMessage } from '@/lib/google/errors';
+import {
+  generateUniqueQrCode,
+  buildQrPayload,
+  generateQrDataUrl,
+} from '@/lib/qr';
 import { IRegistrationTemplate } from '@/types';
 
 export async function OPTIONS(request: NextRequest) {
@@ -195,12 +200,29 @@ export async function POST(request: NextRequest) {
     // 5. Idempotency Check: if this exact key was already processed, return existing registration safely
     const existingRegistration = await Registration.findOne({ idempotencyKey });
     if (existingRegistration) {
+      let qrDataUrl: string | undefined;
+      let qrPayload: string | undefined;
+      if (template.qrGenerationNeeded && existingRegistration.qrCode) {
+        qrPayload = buildQrPayload({
+          qrCode: existingRegistration.qrCode,
+          registrationId: existingRegistration.registrationId,
+          eventName: existingRegistration.eventName,
+          totalTickets: existingRegistration.ticketSummary?.totalTickets,
+          data: existingRegistration.data,
+        });
+        qrDataUrl = await generateQrDataUrl(qrPayload);
+      }
+
       return NextResponse.json(
         {
           success: true,
           registrationId: existingRegistration.registrationId,
           message: 'Registration already received (idempotent request)',
           ticketSummary: existingRegistration.ticketSummary,
+          qrEnabled: Boolean(template.qrGenerationNeeded && existingRegistration.qrCode),
+          qrCode: existingRegistration.qrCode,
+          qrPayload,
+          qrDataUrl,
           idempotent: true,
         },
         { status: 200, headers: corsHeaders }
@@ -249,6 +271,19 @@ export async function POST(request: NextRequest) {
     const timestampCode = Date.now().toString(36).slice(-4).toUpperCase();
     const randomCode = Math.random().toString(36).substring(2, 6).toUpperCase();
     const registrationId = `REG-${cleanPrefix}-${timestampCode}-${randomCode}`;
+    const qrEnabled = Boolean(template.qrGenerationNeeded);
+    const qrCode = qrEnabled ? generateUniqueQrCode(registrationId) : undefined;
+    const qrPayload =
+      qrEnabled && qrCode
+        ? buildQrPayload({
+            qrCode,
+            registrationId,
+            eventName: template.eventName,
+            totalTickets: validation.ticketSummary.totalTickets,
+            data: validation.sanitizedData,
+          })
+        : undefined;
+    const qrDataUrl = qrPayload ? await generateQrDataUrl(qrPayload) : undefined;
 
     // 8. Persist Initial Registration to MongoDB
     const registration = await Registration.create({
@@ -261,6 +296,8 @@ export async function POST(request: NextRequest) {
       files: fileMetadataList,
       ticketSummary: validation.ticketSummary,
       status: 'CONFIRMED',
+      qrCode,
+      attendanceStatus: 'NOT_CHECKED_IN',
       idempotencyKey,
       sheetsSyncStatus: 'PENDING',
       driveSyncStatus: fileMetadataList.length > 0 ? 'PENDING' : 'SKIPPED',
@@ -343,6 +380,10 @@ export async function POST(request: NextRequest) {
         registrationId: registration.registrationId,
         message: 'Registration received successfully',
         ticketSummary: registration.ticketSummary,
+        qrEnabled,
+        qrCode,
+        qrPayload,
+        qrDataUrl,
       },
       { status: 201, headers: corsHeaders }
     );
