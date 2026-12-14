@@ -44,4 +44,8 @@ next-env.d.ts
 # local mongodb data
 /.mongodb
 
+# cloudflare / opennext
+/.open-next/
+/.wrangler/
+
 .node_modules
