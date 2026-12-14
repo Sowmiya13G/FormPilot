@@ -1,13 +1,19 @@
 import React, { Suspense } from 'react';
+import { connection } from 'next/server';
 import connectToDatabase from '@/lib/db/mongoose';
 import Component from '@/models/Component';
 import FormBuilder from '@/components/form-builder/FormBuilder';
+import { requireOrgContext, withOrgScope } from '@/lib/org/context';
 import { IComponent } from '@/types';
 
 async function NewTemplateLoader() {
+  await connection();
+  const { orgId, isDefaultOrg } = await requireOrgContext();
   await connectToDatabase();
 
-  const rawComponents = await Component.find({ active: { $ne: false } })
+  const rawComponents = await Component.find(
+    withOrgScope({ active: { $ne: false } }, orgId, isDefaultOrg)
+  )
     .sort({ category: 1, label: 1 })
     .lean();
 
