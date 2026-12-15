@@ -17,6 +17,7 @@ import RegistrationTemplate from '@/models/RegistrationTemplate';
 import Registration from '@/models/Registration';
 import EmailCampaign from '@/models/EmailCampaign';
 import { requireOrgContext, withOrgScope } from '@/lib/org/context';
+import { cleanupExpiredEvents } from '@/lib/cleanup/expired-events';
 
 interface DashboardCounts {
   totalTemplates: number;
@@ -31,6 +32,7 @@ async function loadDashboardCounts(
 ): Promise<DashboardCounts | null> {
   try {
     await connectDB();
+    await cleanupExpiredEvents({ orgId, isDefaultOrg });
     const [totalTemplates, publishedTemplates, totalRegistrations, totalCampaigns] =
       await Promise.all([
         RegistrationTemplate.countDocuments(withOrgScope({}, orgId, isDefaultOrg)),

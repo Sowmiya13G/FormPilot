@@ -4,6 +4,7 @@ import connectToDatabase from '@/lib/db/mongoose';
 import RegistrationTemplate from '@/models/RegistrationTemplate';
 import Component from '@/models/Component';
 import DynamicFormRenderer from '@/components/dynamic-form/DynamicFormRenderer';
+import { cleanupExpiredEvents, isEventExpired } from '@/lib/cleanup/expired-events';
 import { IRegistrationTemplate, IComponent } from '@/types';
 
 interface PageProps {
@@ -22,6 +23,11 @@ async function PublicRegisterLoader({ params }: PageProps) {
   }).lean();
 
   if (!rawTemplate) {
+    notFound();
+  }
+
+  if (isEventExpired(rawTemplate.eventDate)) {
+    await cleanupExpiredEvents({ orgId: rawTemplate.orgId });
     notFound();
   }
 

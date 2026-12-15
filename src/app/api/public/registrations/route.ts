@@ -8,6 +8,7 @@ import { validateRegistrationData } from '@/lib/validations/registration';
 import { uploadFileToDrive } from '@/lib/google/drive';
 import { syncRegistrationToSheet } from '@/lib/google/sheets';
 import { safeGoogleErrorMessage } from '@/lib/google/errors';
+import { cleanupExpiredEvents, isEventExpired } from '@/lib/cleanup/expired-events';
 import {
   generateUniqueQrCode,
   buildQrPayload,
@@ -194,6 +195,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'This registration form is currently not accepting submissions.' },
         { status: 400, headers: corsHeaders }
+      );
+    }
+
+    if (isEventExpired(template.eventDate)) {
+      await cleanupExpiredEvents({ orgId: template.orgId });
+      return NextResponse.json(
+        { error: 'This event has ended and its registration form is closed.' },
+        { status: 410, headers: corsHeaders }
       );
     }
 

@@ -55,11 +55,11 @@ export function FormBuilder({
   const [eventName, setEventName] = useState(initialTemplate?.eventName || '');
   const [slug, setSlug] = useState(initialTemplate?.slug || '');
   const [description, setDescription] = useState(initialTemplate?.description || '');
-  const eventDateValue = (() => {
+  const [eventDateValue, setEventDateValue] = useState(() => {
     if (!initialTemplate?.eventDate) return '';
     const parsed = new Date(initialTemplate.eventDate);
     return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
-  })();
+  });
   const [status, setStatus] = useState(initialTemplate?.status || 'DRAFT');
   const [version, setVersion] = useState(initialTemplate?.version || 1);
   const [fields, setFields] = useState<ITemplateField[]>(initialTemplate?.fields || []);
@@ -169,6 +169,7 @@ export function FormBuilder({
         eventName,
         slug,
         description,
+        eventDate: eventDateValue || undefined,
         fields,
         theme,
         allowedOrigins,
@@ -388,12 +389,12 @@ export function FormBuilder({
             </label>
             <input
               type="date"
-              disabled
               value={eventDateValue}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 px-3.5 py-2 text-sm text-slate-500 dark:text-slate-400 cursor-not-allowed"
+              onChange={(e) => setEventDateValue(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2 text-sm text-slate-900 dark:text-white"
             />
             <p className="text-[11px] text-slate-400">
-              Display only. This date is not part of the registration form.
+              Form &amp; DB registrations auto-delete the day after this date (Google Sheet rows are kept).
             </p>
           </div>
         </div>

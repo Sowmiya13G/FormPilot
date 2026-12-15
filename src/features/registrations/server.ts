@@ -2,6 +2,7 @@ import connectDB from '@/lib/db/mongoose';
 import Registration from '@/models/Registration';
 import RegistrationTemplate from '@/models/RegistrationTemplate';
 import { requireOrgContext, withOrgScope } from '@/lib/org/context';
+import { cleanupExpiredEvents } from '@/lib/cleanup/expired-events';
 import { IRegistrationEventSummary } from '@/types';
 
 export interface RegistrationsPageData {
@@ -11,6 +12,7 @@ export interface RegistrationsPageData {
 export async function loadRegistrations(): Promise<RegistrationsPageData> {
   const { orgId, isDefaultOrg } = await requireOrgContext();
   await connectDB();
+  await cleanupExpiredEvents({ orgId, isDefaultOrg });
 
   const scope = withOrgScope({}, orgId, isDefaultOrg);
 
