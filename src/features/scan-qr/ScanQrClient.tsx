@@ -46,11 +46,20 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const captureInputRef = useRef<HTMLInputElement>(null);
 
+  const parseJsonSafely = async (res: Response) => {
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  };
+
   const refreshCheckIns = async () => {
     try {
       const res = await fetch('/api/registrations/scan');
-      const data = await res.json();
-      if (res.ok && Array.isArray(data.checkIns)) {
+      const data = await parseJsonSafely(res);
+      if (res.ok && data && Array.isArray(data.checkIns)) {
         setCheckIns(data.checkIns);
       }
     } catch {
@@ -78,7 +87,17 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: trimmed }),
       });
-      const data = await res.json();
+      const data = await parseJsonSafely(res);
+
+      if (!data) {
+        const msg =
+          res.status === 401 || res.redirected
+            ? 'Session expired. Please sign in again and retry.'
+            : `Unexpected server response (HTTP ${res.status}). Please refresh and try again.`;
+        setOutcome({ type: 'error', message: msg });
+        toast.error(msg);
+        return;
+      }
 
       if (!res.ok) {
         const msg = data.error || 'Invalid QR code';
