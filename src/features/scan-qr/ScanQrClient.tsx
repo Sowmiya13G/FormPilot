@@ -38,8 +38,9 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
   const [checkIns, setCheckIns] = useState<IRegistration[]>(initialCheckIns);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const scannerRef = useRef<any>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const scanTimerRef = useRef<number | null>(null);
   const lastScannedRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -113,15 +114,17 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
     }
   };
 
-  const stopCamera = async () => {
-    if (scannerRef.current) {
-      try {
-        await scannerRef.current.stop();
-        await scannerRef.current.clear();
-      } catch {
-        // Ignore stop errors
-      }
-      scannerRef.current = null;
+  const stopCamera = () => {
+    if (scanTimerRef.current !== null) {
+      window.clearInterval(scanTimerRef.current);
+      scanTimerRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
     }
     setIsCameraActive(false);
   };
@@ -138,53 +141,57 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
     }
 
     try {
-      // Trigger the browser camera permission prompt immediately inside the user tap gesture
-      const probeStream = await navigator.mediaDevices
+      const stream = await navigator.mediaDevices
         .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
         .catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
-      probeStream.getTracks().forEach((t) => t.stop());
 
+      streamRef.current = stream;
       setIsCameraActive(true);
-      const { Html5Qrcode } = await import('html5-qrcode');
-      const scanner = new Html5Qrcode('qr-reader-container');
-      scannerRef.current = scanner;
 
-      let cameraConfig: string | MediaTrackConstraints = { facingMode: 'environment' };
-      try {
-        const cameras = await Html5Qrcode.getCameras();
-        if (Array.isArray(cameras) && cameras.length > 0) {
-          const backCam = cameras.find((c) =>
-            /back|rear|environment/i.test(c.label || '')
-          );
-          cameraConfig = (backCam || cameras[0]).id;
-        }
-      } catch {
-        // Fall back to facingMode constraint
+      const video = videoRef.current;
+      if (video) {
+        video.srcObject = stream;
+        await video.play().catch(() => {});
       }
 
-      try {
-        await scanner.start(
-          cameraConfig,
-          { fps: 10, qrbox: { width: 220, height: 220 } },
-          (decodedText: string) => {
-            void submitScanCode(decodedText, true);
-          },
-          () => {
-            // Ignore per-frame decode misses
+      const jsQR = (await import('jsqr')).default;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const BD = (window as any).BarcodeDetector;
+      const detector = BD ? new BD({ formats: ['qr_code'] }) : null;
+      const canvas = document.createElement('canvas');
+
+      scanTimerRef.current = window.setInterval(async () => {
+        const v = videoRef.current;
+        if (!v || v.readyState < 2 || v.videoWidth === 0) return;
+
+        if (detector) {
+          try {
+            const results = await detector.detect(v);
+            if (Array.isArray(results) && results[0]?.rawValue) {
+              void submitScanCode(String(results[0].rawValue), true);
+              return;
+            }
+          } catch {
+            // Fall through to jsQR
           }
-        );
-      } catch {
-        await scanner.start(
-          { facingMode: 'user' },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
-          (decodedText: string) => {
-            void submitScanCode(decodedText, true);
-          },
-          () => {}
-        );
-      }
+        }
+
+        const w = Math.min(v.videoWidth, 640);
+        const h = Math.round((v.videoHeight / v.videoWidth) * w);
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+
+        ctx.drawImage(v, 0, 0, w, h);
+        const imageData = ctx.getImageData(0, 0, w, h);
+        const decoded = jsQR(imageData.data, w, h, { inversionAttempts: 'dontInvert' });
+        if (decoded?.data) {
+          void submitScanCode(decoded.data, true);
+        }
+      }, 180);
     } catch (err) {
-      setIsCameraActive(false);
+      stopCamera();
       const msg =
         err instanceof Error
           ? err.message
@@ -255,24 +262,6 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
         }
       }
 
-      // 3. Fallback to Html5Qrcode.scanFile on an off-screen (non-hidden) container
-      try {
-        const { Html5Qrcode } = await import('html5-qrcode');
-        const fileScanner = new Html5Qrcode('qr-file-reader-container');
-        try {
-          const decodedText = await fileScanner.scanFile(file, false);
-          if (decodedText) return decodedText;
-        } finally {
-          try {
-            fileScanner.clear();
-          } catch {
-            // Ignore cleanup errors
-          }
-        }
-      } catch {
-        // Ignore fallback failure
-      }
-
       return null;
     } finally {
       URL.revokeObjectURL(objectUrl);
@@ -306,8 +295,11 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
 
   useEffect(() => {
     return () => {
-      if (scannerRef.current) {
-        void scannerRef.current.stop().catch(() => {});
+      if (scanTimerRef.current !== null) {
+        window.clearInterval(scanTimerRef.current);
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
       }
     };
   }, []);
@@ -335,7 +327,7 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
 
         <Button
           variant={isCameraActive ? 'danger' : 'primary'}
-          onClick={() => (isCameraActive ? void stopCamera() : void startCamera())}
+          onClick={() => (isCameraActive ? stopCamera() : void startCamera())}
         >
           {isCameraActive ? (
             <>
@@ -360,18 +352,20 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
             </h2>
 
             <div
-              id="qr-reader-container"
               className={
                 isCameraActive
-                  ? 'w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-black min-h-[260px]'
-                  : 'h-0 overflow-hidden'
+                  ? 'w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-black'
+                  : 'hidden'
               }
-            />
-            <div
-              id="qr-file-reader-container"
-              style={{ position: 'fixed', left: '-9999px', top: 0, width: '320px', height: '320px' }}
-              aria-hidden="true"
-            />
+            >
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                autoPlay
+                className="w-full max-h-[320px] object-cover"
+              />
+            </div>
 
             {/* Upload QR Image from Gallery */}
             <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">
