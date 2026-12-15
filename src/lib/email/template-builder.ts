@@ -8,6 +8,13 @@ export interface EmailTemplateParams {
   organizationName?: string;
 }
 
+export function normalizeHttpUrl(rawUrl: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '#';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 /**
  * Builds responsive, cross-client HTML email template (Gmail, Outlook, Apple Mail)
  */
@@ -21,6 +28,7 @@ export function buildEmailHtml(params: EmailTemplateParams): string {
     signatureHtml,
     organizationName = 'FormPilot Event Management',
   } = params;
+  const safeRegistrationUrl = normalizeHttpUrl(registrationUrl);
 
   // Format line breaks in body into HTML paragraphs if raw text
   const formattedBody = body.includes('<p>') || body.includes('<div>')
@@ -53,16 +61,22 @@ export function buildEmailHtml(params: EmailTemplateParams): string {
     <tr>
       <td align="center" style="padding: 8px 0 24px 0;">
         <!-- Centered Clickable EDM Poster -->
-        <a href="${escapeHtml(registrationUrl)}" target="_blank" style="display: inline-block; text-decoration: none;">
-          <img src="${escapeHtml(bannerImageUrl)}" alt="${escapeHtml(fallbackText)}" style="width: 100%; max-width: 440px; height: auto; display: block; border: 0; border-radius: 14px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);" />
-        </a>
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 0 auto;">
+          <tr>
+            <td align="center" style="padding: 0;">
+              <a href="${escapeHtml(safeRegistrationUrl)}" target="_blank" rel="noopener noreferrer" style="display: block; text-decoration: none; border: 0; outline: none;">
+                <img src="${escapeHtml(bannerImageUrl)}" alt="${escapeHtml(fallbackText)}" width="440" border="0" style="width: 100%; max-width: 440px; height: auto; display: block; border: 0; outline: none; text-decoration: none; border-radius: 14px;" />
+              </a>
+            </td>
+          </tr>
+        </table>
       </td>
     </tr>
     `
         : `
     <tr>
       <td align="center" style="padding: 16px 0 24px 0;">
-        <a href="${escapeHtml(registrationUrl)}" target="_blank" style="display: inline-block; background-color: #2563eb; color: #ffffff; font-weight: 700; font-size: 14px; padding: 12px 28px; text-decoration: none; border-radius: 10px;">
+        <a href="${escapeHtml(safeRegistrationUrl)}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #2563eb; color: #ffffff; font-weight: 700; font-size: 14px; padding: 12px 28px; text-decoration: none; border-radius: 10px;">
           ${escapeHtml(fallbackText || 'Register Now')} &rarr;
         </a>
       </td>
@@ -82,7 +96,7 @@ export function buildEmailHtml(params: EmailTemplateParams): string {
     }
     <tr>
       <td align="center" style="padding-top: 12px; color: #94a3b8; font-size: 11px;">
-        <span>If the image does not open, <a href="${escapeHtml(registrationUrl)}" target="_blank" style="color: #2563eb; text-decoration: underline;">click here to register</a>. &bull; &copy; ${new Date().getFullYear()} ${escapeHtml(organizationName)}</span>
+        <span>If the image does not open, <a href="${escapeHtml(safeRegistrationUrl)}" target="_blank" rel="noopener noreferrer" style="color: #2563eb; text-decoration: underline;">click here to register</a>. &bull; &copy; ${new Date().getFullYear()} ${escapeHtml(organizationName)}</span>
       </td>
     </tr>
   </table>

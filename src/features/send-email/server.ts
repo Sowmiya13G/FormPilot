@@ -57,6 +57,10 @@ export async function loadEmailComposerData(): Promise<EmailComposerPageData> {
     senderEmail: resolvedSenderEmail,
     gmailConnected: googleIntegration?.status === 'CONNECTED',
     connectedEmail: googleIntegration?.ownerEmail,
-    siteUrl: process.env.NEXTAUTH_URL || 'http://localhost:3000',
+    siteUrl:
+      process.env.PUBLIC_API_BASE_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.NEXTAUTH_URL ||
+      'http://localhost:3000',
   };
 }

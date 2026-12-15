@@ -48,4 +48,17 @@ describe('Email MIME & Template Builder', () => {
     expect(posterIndex).toBeGreaterThan(bodyIndex);
     expect(sigIndex).toBeGreaterThan(posterIndex);
   });
+
+  it('normalizes registrationUrl without protocol to https:// for clickable poster links', () => {
+    const html = buildEmailHtml({
+      subject: 'Event EDM',
+      body: 'Hello',
+      registrationUrl: 'formpilot.sowmiyag13-doodleblue.workers.dev/register/bandhan',
+      bannerImageUrl: 'https://example.com/poster.png',
+    });
+
+    expect(html).toContain(
+      'href="https://formpilot.sowmiyag13-doodleblue.workers.dev/register/bandhan"'
+    );
+  });
 });
