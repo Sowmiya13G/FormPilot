@@ -89,7 +89,7 @@ const EmailCampaignSchema = new Schema<IEmailCampaignDocument>(
     sender: {
       type: String,
       trim: true,
-      default: 'info.sowmiyag@gmail.com',
+      default: 'sowmiyag13.doodleblue@gmail.com',
     },
     status: {
       type: String,

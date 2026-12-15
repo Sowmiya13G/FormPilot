@@ -6,7 +6,7 @@ import EmailCampaign from '@/models/EmailCampaign';
 import SystemSetting from '@/models/SystemSetting';
 import { buildEmailHtml, buildPlainTextFallback } from './template-builder';
 
-export const DEFAULT_SENDER_EMAIL = 'info.sowmiyag@gmail.com';
+export const DEFAULT_SENDER_EMAIL = 'sowmiyag13.doodleblue@gmail.com';
 
 /**
  * Returns an authenticated Gmail API client

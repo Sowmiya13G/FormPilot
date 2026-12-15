@@ -94,7 +94,7 @@ Navigate to `http://localhost:3000`. In development mode, the app boots directly
 
 ---
 
-## Connecting Gmail (`info.sowmiyag@gmail.com`)
+## Connecting Gmail (`sowmiyag13.doodleblue@gmail.com`)
 
 To send client emails directly from FormPilot (and have them appear in your Gmail **Sent** folder):
 
@@ -102,7 +102,7 @@ To send client emails directly from FormPilot (and have them appear in your Gmai
    - Go to [Google Cloud Console](https://console.cloud.google.com/) and select or create a project.
    - Enable **Gmail API** (and **Google Drive API** / **Google Sheets API** if needed) under **APIs & Services → Library**.
    - Go to **APIs & Services → OAuth consent screen**:
-     - Choose **External** (or **Internal**), fill in the app name, and add `info.sowmiyag@gmail.com` under **Test users** (if in Testing mode).
+     - Choose **External** (or **Internal**), fill in the app name, and add `sowmiyag13.doodleblue@gmail.com` under **Test users** (if in Testing mode).
    - Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**:
      - Application type: **Web application**.
      - Under **Authorized redirect URIs**, add:
@@ -117,8 +117,8 @@ To send client emails directly from FormPilot (and have them appear in your Gmai
    Restart the dev server (`npm run dev`).
 3. **Connect Gmail in FormPilot**:
    - Open **Settings** (`/settings`) in the FormPilot sidebar.
-   - Click **Connect Google Workspace** and sign in with `info.sowmiyag@gmail.com`, granting the requested Gmail send permission.
-   - Once connected, the **Send Email** page (`/send-email`) will show **Synced with Gmail Sent**, and every email sent from FormPilot will be delivered via `info.sowmiyag@gmail.com` and appear in your Gmail **Sent** folder.
+   - Click **Connect Google Workspace** and sign in with `sowmiyag13.doodleblue@gmail.com`, granting the requested Gmail send permission.
+   - Once connected, the **Send Email** page (`/send-email`) will show **Synced with Gmail Sent**, and every email sent from FormPilot will be delivered via `sowmiyag13.doodleblue@gmail.com` and appear in your Gmail **Sent** folder.
 
 ---
 

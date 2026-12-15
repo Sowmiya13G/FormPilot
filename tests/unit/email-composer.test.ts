@@ -3,7 +3,7 @@ import { buildMimeMessage, DEFAULT_SENDER_EMAIL } from '../../src/lib/email/gmai
 import { buildEmailHtml } from '../../src/lib/email/template-builder';
 
 describe('Email MIME & Template Builder', () => {
-  it('defaults From header to info.sowmiyag@gmail.com and includes Cc header when provided', () => {
+  it('defaults From header to sowmiyag13.doodleblue@gmail.com and includes Cc header when provided', () => {
     const mime = buildMimeMessage({
       to: 'client1@example.com, client2@example.com',
       cc: ['manager@example.com', 'ops@example.com'],
@@ -12,10 +12,10 @@ describe('Email MIME & Template Builder', () => {
       text: 'Hello',
     });
 
-    expect(DEFAULT_SENDER_EMAIL).toBe('info.sowmiyag@gmail.com');
+    expect(DEFAULT_SENDER_EMAIL).toBe('sowmiyag13.doodleblue@gmail.com');
     expect(mime).toContain('To: client1@example.com, client2@example.com');
     expect(mime).toContain('Cc: manager@example.com, ops@example.com');
-    expect(mime).toContain('From: info.sowmiyag@gmail.com');
+    expect(mime).toContain('From: sowmiyag13.doodleblue@gmail.com');
     expect(mime).toContain('\r\n\r\n--boundary_');
   });
 
@@ -27,7 +27,7 @@ describe('Email MIME & Template Builder', () => {
     });
 
     expect(mime).not.toContain('Cc:');
-    expect(mime).toContain('From: info.sowmiyag@gmail.com');
+    expect(mime).toContain('From: sowmiyag13.doodleblue@gmail.com');
   });
 
   it('places intro body at top, poster below, and preserves signatureHtml as-is', () => {
