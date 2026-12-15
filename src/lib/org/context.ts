@@ -145,7 +145,7 @@ export function orgScope(
   isDefaultOrg: boolean
 ): Record<string, unknown> {
   return isDefaultOrg
-    ? { $or: [{ orgId }, { orgId: { $exists: false } }] }
+    ? { $or: [{ orgId }, { orgId: { $exists: false } }, { orgId: null }, { orgId: '' }] }
     : { orgId };
 }
 

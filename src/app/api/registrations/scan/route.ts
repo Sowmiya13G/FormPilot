@@ -53,8 +53,9 @@ export async function POST(request: NextRequest) {
     );
 
     if (!registration) {
+      const searched = qrCode || registrationId || rawCode.trim();
       return NextResponse.json(
-        { error: 'No matching registration found for this QR code.' },
+        { error: `No matching registration found in this database for "${searched}".` },
         { status: 404 }
       );
     }

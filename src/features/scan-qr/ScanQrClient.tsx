@@ -224,13 +224,14 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
         }
       }
 
-      // 2. Decode via offscreen canvas + jsQR across multiple scales with white quiet-zone padding
+      // 2. Decode via offscreen canvas + jsQR across mobile-safe scales with white quiet-zone padding
       const jsQR = (await import('jsqr')).default;
       const natW = img.naturalWidth || img.width || 1;
       const natH = img.naturalHeight || img.height || 1;
       const maxNat = Math.max(natW, natH);
+      const cappedMax = Math.min(maxNat, 1200);
       const targetDims = Array.from(
-        new Set([maxNat, 800, 500].map((d) => Math.min(d, maxNat > 500 ? d : maxNat)))
+        new Set([cappedMax, 800, 500].map((d) => Math.min(d, cappedMax)))
       );
       const pad = 24;
 
@@ -242,7 +243,7 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
         const canvas = document.createElement('canvas');
         canvas.width = drawW + pad * 2;
         canvas.height = drawH + pad * 2;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) continue;
 
         ctx.imageSmoothingEnabled = false;
@@ -257,6 +258,30 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
 
         if (decoded?.data) {
           return decoded.data;
+        }
+
+        // High-contrast binarized pass for mobile camera photos & compressed screenshots
+        const data = imageData.data;
+        let lumSum = 0;
+        const pixelCount = data.length / 4;
+        for (let i = 0; i < data.length; i += 4) {
+          lumSum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        }
+        const threshold = lumSum / Math.max(1, pixelCount);
+        for (let i = 0; i < data.length; i += 4) {
+          const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          const v = lum < threshold ? 0 : 255;
+          data[i] = v;
+          data[i + 1] = v;
+          data[i + 2] = v;
+          data[i + 3] = 255;
+        }
+
+        const decodedContrast = jsQR(data, imageData.width, imageData.height, {
+          inversionAttempts: 'attemptBoth',
+        });
+        if (decodedContrast?.data) {
+          return decodedContrast.data;
         }
       }
 
