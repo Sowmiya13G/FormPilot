@@ -1,4 +1,5 @@
 import { gmail as googleGmail } from '@googleapis/gmail';
+import { oauth2 as googleOauth2 } from '@googleapis/oauth2';
 import { getAuthenticatedGoogleClient } from '@/lib/google/auth';
 import { safeGoogleErrorMessage } from '@/lib/google/errors';
 import connectDB from '@/lib/db/mongoose';
@@ -216,7 +217,7 @@ export async function sendCampaignViaGmail(campaignId: string, orgId?: string) {
 }
 
 /**
- * Tests Gmail connectivity and returns connected account email
+ * Tests Gmail connectivity and verifies the live token has gmail.send scope
  */
 export async function testGmailConnection(orgId?: string): Promise<{
   success: boolean;
@@ -224,13 +225,39 @@ export async function testGmailConnection(orgId?: string): Promise<{
   email?: string;
 }> {
   try {
-    const gmail = await getGmailClient(orgId);
-    const profile = await gmail.users.getProfile({ userId: 'me' });
+    const auth = await getAuthenticatedGoogleClient('gmail', orgId);
+    const { token } = await auth.getAccessToken();
+    if (!token) {
+      return {
+        success: false,
+        message: 'Failed to obtain a valid Gmail access token. Please reconnect Google Workspace.',
+      };
+    }
+
+    const tokenInfo = await auth.getTokenInfo(token);
+    const hasSendScope =
+      tokenInfo.scopes?.includes('https://www.googleapis.com/auth/gmail.send') ||
+      tokenInfo.scopes?.includes('https://mail.google.com/');
+
+    if (!hasSendScope) {
+      return {
+        success: false,
+        message:
+          'Gmail send scope (gmail.send) was not granted. Please reconnect Google Workspace and approve "Send email on your behalf".',
+      };
+    }
+
+    let email = tokenInfo.email;
+    if (!email) {
+      const oauth2 = googleOauth2({ version: 'v2', auth });
+      const userInfo = await oauth2.userinfo.get();
+      email = userInfo.data.email || undefined;
+    }
 
     return {
       success: true,
-      message: `Gmail API operational. Connected as: ${profile.data.emailAddress}`,
-      email: profile.data.emailAddress || undefined,
+      message: `Gmail API operational. Connected as: ${email || 'authenticated account'}`,
+      email,
     };
   } catch (err) {
     return {
