@@ -8,7 +8,7 @@ import { getCurrentUser } from '@/lib/auth/permissions';
 
 // Admin segments read the session on every request and must not be prerendered
 // into a static shell.
-export const instant = false;
+export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({
   children,
