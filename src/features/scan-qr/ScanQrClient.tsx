@@ -10,6 +10,7 @@ import {
   XCircle,
   Search,
   RefreshCw,
+  Upload,
 } from 'lucide-react';
 import Card from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
@@ -41,6 +42,7 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
   const scannerRef = useRef<any>(null);
   const lastScannedRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const refreshCheckIns = async () => {
     try {
@@ -152,6 +154,85 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
     }
   };
 
+  const decodeQrFromImageFile = async (file: File): Promise<string | null> => {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Failed to load image'));
+        el.src = objectUrl;
+      });
+
+      // 1. Try native browser BarcodeDetector if available (Chrome/Edge)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const BD = (window as any).BarcodeDetector;
+      if (BD) {
+        try {
+          const detector = new BD({ formats: ['qr_code'] });
+          const results = await detector.detect(img);
+          if (Array.isArray(results) && results[0]?.rawValue) {
+            return String(results[0].rawValue);
+          }
+        } catch {
+          // Fall through to jsQR canvas decoder
+        }
+      }
+
+      // 2. Decode via offscreen canvas + jsQR (with white quiet-zone padding)
+      const jsQR = (await import('jsqr')).default;
+      const maxDim = 1400;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const drawW = Math.max(1, Math.round(img.naturalWidth * scale));
+      const drawH = Math.max(1, Math.round(img.naturalHeight * scale));
+      const pad = 24;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = drawW + pad * 2;
+      canvas.height = drawH + pad * 2;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, pad, pad, drawW, drawH);
+
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const decoded = jsQR(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: 'attemptBoth',
+      });
+
+      return decoded?.data || null;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setOutcome(null);
+    setIsProcessing(true);
+    try {
+      const decodedText = await decodeQrFromImageFile(file);
+      if (!decodedText) {
+        const msg = 'No valid QR code found in the uploaded image.';
+        setOutcome({ type: 'error', message: msg });
+        toast.error(msg);
+        setIsProcessing(false);
+        return;
+      }
+      await submitScanCode(decodedText);
+    } catch {
+      const msg = 'No valid QR code found in the uploaded image.';
+      setOutcome({ type: 'error', message: msg });
+      toast.error(msg);
+      setIsProcessing(false);
+    }
+  };
+
   useEffect(() => {
     return () => {
       if (scannerRef.current) {
@@ -213,6 +294,35 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
                 className="w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-black min-h-[260px]"
               />
             )}
+
+            {/* Upload QR Image from Gallery */}
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">
+              <div className="text-xs">
+                <span className="font-semibold text-slate-800 dark:text-slate-200 block">
+                  Upload QR from Gallery
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  Select a saved QR pass image (PNG / JPG) to scan &amp; check in.
+                </span>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => void handleFileUpload(e)}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                isLoading={isProcessing}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload className="w-3.5 h-3.5 mr-1.5" />
+                Upload &amp; Scan
+              </Button>
+            </div>
 
             <form
               onSubmit={(e) => {

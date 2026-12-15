@@ -45,9 +45,10 @@ export async function loadEmailComposerData(): Promise<EmailComposerPageData> {
     ]);
 
   const resolvedSenderEmail =
-    typeof senderSetting?.value === 'string' && senderSetting.value.trim()
+    (googleIntegration?.status === 'CONNECTED' && googleIntegration.ownerEmail) ||
+    (typeof senderSetting?.value === 'string' && senderSetting.value.trim()
       ? senderSetting.value.trim()
-      : DEFAULT_SENDER_EMAIL;
+      : DEFAULT_SENDER_EMAIL);
 
   return {
     templates: JSON.parse(JSON.stringify(rawTemplates)) as IRegistrationTemplate[],

@@ -22,6 +22,7 @@
     "clsx": "^2.1.1",
     "google-auth-library": "^11.4.0",
     "html5-qrcode": "^2.3.9",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.70.0",
     "mongodb-memory-server": "^11.3.0",
     "mongoose": "^9.12.0",

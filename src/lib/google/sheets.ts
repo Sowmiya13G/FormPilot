@@ -15,6 +15,37 @@ export async function getSheetsClient(orgId?: string) {
 }
 
 /**
+ * Resolves the target sheet tab name; creates it if missing so range queries never fail.
+ */
+async function resolveTargetSheetTab(
+  sheets: ReturnType<typeof googleSheets>,
+  spreadsheetId: string,
+  requestedTab: string
+): Promise<string> {
+  const meta = await sheets.spreadsheets.get({ spreadsheetId });
+  const existingTitles = (meta.data.sheets || [])
+    .map((s) => s.properties?.title)
+    .filter((t): t is string => Boolean(t));
+
+  if (existingTitles.includes(requestedTab)) {
+    return requestedTab;
+  }
+
+  // Create the requested tab so subsequent range operations succeed
+  try {
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: {
+        requests: [{ addSheet: { properties: { title: requestedTab } } }],
+      },
+    });
+    return requestedTab;
+  } catch {
+    return existingTitles[0] || requestedTab;
+  }
+}
+
+/**
  * Fetches existing headers from Row 1 of a spreadsheet tab
  */
 export async function fetchSheetHeaders(
@@ -23,34 +54,20 @@ export async function fetchSheetHeaders(
   orgId?: string
 ): Promise<string[]> {
   const sheets = await getSheetsClient(orgId);
-  const safeTab = sheetTabId.includes(' ') ? `'${sheetTabId}'` : sheetTabId;
+  const resolvedTab = await resolveTargetSheetTab(sheets, spreadsheetId, sheetTabId);
+  const safeTab = resolvedTab.includes(' ') ? `'${resolvedTab}'` : resolvedTab;
 
-  try {
-    const response = await sheets.spreadsheets.values.get({
-      spreadsheetId,
-      range: `${safeTab}!1:1`,
-    });
+  const response = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: `${safeTab}!1:1`,
+  });
 
-    const rows = response.data.values;
-    if (!rows || rows.length === 0 || !rows[0]) {
-      return [];
-    }
-
-    return (rows[0] as string[]).map((h) => String(h || '').trim());
-  } catch (err) {
-    // If the tab doesn't exist, try getting spreadsheet sheets to find the first sheet name
-    const meta = await sheets.spreadsheets.get({ spreadsheetId });
-    const firstSheetName = meta.data.sheets?.[0]?.properties?.title;
-    if (firstSheetName && firstSheetName !== sheetTabId) {
-      const fallbackTab = firstSheetName.includes(' ') ? `'${firstSheetName}'` : firstSheetName;
-      const fallbackRes = await sheets.spreadsheets.values.get({
-        spreadsheetId,
-        range: `${fallbackTab}!1:1`,
-      });
-      return ((fallbackRes.data.values?.[0] || []) as string[]).map((h) => String(h || '').trim());
-    }
-    throw err;
+  const rows = response.data.values;
+  if (!rows || rows.length === 0 || !rows[0]) {
+    return [];
   }
+
+  return (rows[0] as string[]).map((h) => String(h || '').trim());
 }
 
 /**
@@ -64,11 +81,12 @@ export async function syncRegistrationToSheet(
 ): Promise<{ success: boolean; updatedRange?: string }> {
   const scopedOrgId = orgId || template.orgId || registration.orgId;
   let spreadsheetId = template.spreadsheetId;
-  const sheetTab = template.sheetTabId || 'Registrations';
+  const requestedTab = template.sheetTabId || 'Registrations';
 
   if (!spreadsheetId) {
     const integration = await findGoogleIntegration(scopedOrgId);
-    spreadsheetId = integration?.config?.defaultSpreadsheetId;
+    spreadsheetId =
+      integration?.config?.defaultSpreadsheetId || process.env.GOOGLE_SHEETS_DEFAULT_ID;
   }
 
   if (!spreadsheetId) {
@@ -76,6 +94,7 @@ export async function syncRegistrationToSheet(
   }
 
   const sheets = await getSheetsClient(scopedOrgId);
+  const sheetTab = await resolveTargetSheetTab(sheets, spreadsheetId, requestedTab);
   const safeTab = sheetTab.includes(' ') ? `'${sheetTab}'` : sheetTab;
 
   // 1. Fetch existing headers from Row 1
@@ -85,33 +104,54 @@ export async function syncRegistrationToSheet(
     scopedOrgId
   ).catch(() => []);
 
-  // Default mapping for core registration properties
+  const templateMapping: Record<string, string> =
+    template.sheetMapping instanceof Map
+      ? Object.fromEntries(template.sheetMapping)
+      : { ...(template.sheetMapping || {}) };
+
+  const hasTicketFields = (template.fields || []).some((f) =>
+    [
+      'employeeticket',
+      'employeeticketrequired',
+      'spouseticket',
+      'spouseticketrequired',
+      'sectionticketsummary',
+    ].includes(f.fieldKey.toLowerCase())
+  );
+
+  // Build mapping strictly from core metadata + this template's actual form fields
   const defaultMapping: Record<string, string> = {
     registrationId: 'Registration ID',
     eventName: 'Event Name',
     createdAt: 'Registration Date',
-    totalTickets: 'Total Tickets',
-    employeeTickets: 'Employee Tickets',
-    spouseTickets: 'Spouse Tickets',
-    kidsTickets: 'Kids Tickets',
-    ...(template.qrGenerationNeeded || registration.qrCode
-      ? {
-          qrCode: 'QR Code',
-          attendanceStatus: 'Attendance Status',
-          checkedInAt: 'Checked In At',
-        }
-      : {}),
-    employeeName: 'Employee Name',
-    email: 'Email',
-    contactNumber: 'Contact Number',
-    companyName: 'Company Name',
-    cabRequired: 'Cab Required',
-    cabPickupLocation: 'Pickup Location',
-    kids: 'Children Attendees',
-    ...(template.sheetMapping instanceof Map
-      ? Object.fromEntries(template.sheetMapping)
-      : template.sheetMapping),
   };
+
+  if (hasTicketFields) {
+    defaultMapping.totalTickets = 'Total Tickets';
+    defaultMapping.employeeTickets = 'Employee Tickets';
+    defaultMapping.spouseTickets = 'Spouse Tickets';
+    defaultMapping.kidsTickets = 'Kids Tickets';
+  }
+
+  if (template.qrGenerationNeeded || registration.qrCode) {
+    defaultMapping.qrCode = 'QR Code';
+    defaultMapping.attendanceStatus = 'Attendance Status';
+    defaultMapping.checkedInAt = 'Checked In At';
+  }
+
+  for (const field of template.fields || []) {
+    if (field.componentKey.startsWith('section') || field.componentKey === 'info') {
+      continue;
+    }
+    defaultMapping[field.fieldKey] =
+      templateMapping[field.fieldKey] || field.label || field.fieldKey;
+  }
+
+  for (const [k, v] of Object.entries(templateMapping)) {
+    if (!defaultMapping[k]) {
+      defaultMapping[k] = v;
+    }
+  }
 
   // 2. If row 1 is completely empty, initialize it with all mapped headers
   if (existingHeaders.length === 0) {
@@ -131,10 +171,11 @@ export async function syncRegistrationToSheet(
     const missingHeaders = neededHeaders.filter((h) => !existingHeaders.includes(h));
 
     if (missingHeaders.length > 0) {
-      // Append missing headers to the end of row 1
-      await sheets.spreadsheets.values.append({
+      // Write missing headers to the right of existing Row 1 columns (never values.append on 1:1, which inserts a new row)
+      const startCol = columnIndexToA1(existingHeaders.length);
+      await sheets.spreadsheets.values.update({
         spreadsheetId,
-        range: `${safeTab}!1:1`,
+        range: `${safeTab}!${startCol}1`,
         valueInputOption: 'USER_ENTERED',
         requestBody: {
           values: [missingHeaders],
@@ -257,11 +298,12 @@ export async function markAttendanceInSheet(
 ): Promise<{ success: boolean; updatedCells?: number; reason?: string }> {
   const scopedOrgId = orgId || template.orgId || registration.orgId;
   let spreadsheetId = template.spreadsheetId;
-  const sheetTab = template.sheetTabId || 'Registrations';
+  const requestedTab = template.sheetTabId || 'Registrations';
 
   if (!spreadsheetId) {
     const integration = await findGoogleIntegration(scopedOrgId);
-    spreadsheetId = integration?.config?.defaultSpreadsheetId;
+    spreadsheetId =
+      integration?.config?.defaultSpreadsheetId || process.env.GOOGLE_SHEETS_DEFAULT_ID;
   }
 
   if (!spreadsheetId) {
@@ -269,6 +311,7 @@ export async function markAttendanceInSheet(
   }
 
   const sheets = await getSheetsClient(scopedOrgId);
+  const sheetTab = await resolveTargetSheetTab(sheets, spreadsheetId, requestedTab);
   const safeTab = sheetTab.includes(' ') ? `'${sheetTab}'` : sheetTab;
 
   let headers: string[] = await fetchSheetHeaders(spreadsheetId, sheetTab, scopedOrgId).catch(
@@ -281,9 +324,10 @@ export async function markAttendanceInSheet(
   const requiredCols = ['Attendance Status', 'Checked In At'];
   const missingCols = requiredCols.filter((c) => !headers.includes(c));
   if (missingCols.length > 0) {
-    await sheets.spreadsheets.values.append({
+    const startCol = columnIndexToA1(headers.length);
+    await sheets.spreadsheets.values.update({
       spreadsheetId,
-      range: `${safeTab}!1:1`,
+      range: `${safeTab}!${startCol}1`,
       valueInputOption: 'USER_ENTERED',
       requestBody: { values: [missingCols] },
     });

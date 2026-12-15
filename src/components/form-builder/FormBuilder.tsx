@@ -596,6 +596,7 @@ export function FormBuilder({
           spreadsheetId={spreadsheetId}
           sheetTabId={sheetTabId}
           sheetMapping={sheetMapping}
+          qrGenerationNeeded={qrGenerationNeeded}
           onChangeDriveFolderId={setDriveFolderId}
           onChangeSpreadsheetId={setSpreadsheetId}
           onChangeSheetTabId={setSheetTabId}
