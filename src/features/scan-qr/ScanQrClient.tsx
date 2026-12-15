@@ -44,6 +44,7 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
   const lastScannedRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const captureInputRef = useRef<HTMLInputElement>(null);
 
   const refreshCheckIns = async () => {
     try {
@@ -148,12 +149,6 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
       streamRef.current = stream;
       setIsCameraActive(true);
 
-      const video = videoRef.current;
-      if (video) {
-        video.srcObject = stream;
-        await video.play().catch(() => {});
-      }
-
       const jsQR = (await import('jsqr')).default;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const BD = (window as any).BarcodeDetector;
@@ -192,10 +187,13 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
       }, 180);
     } catch (err) {
       stopCamera();
+      const errName = err instanceof Error ? err.name : '';
       const msg =
-        err instanceof Error
-          ? err.message
-          : 'Camera permission denied or unavailable. Please allow camera access in browser settings or use Upload & Scan.';
+        errName === 'NotAllowedError' || errName === 'PermissionDeniedError'
+          ? 'Camera permission is blocked in your mobile browser/OS settings. Tap the lock/site-settings icon in the address bar to allow Camera, or use "Take Photo" / "Upload & Scan" below.'
+          : err instanceof Error
+            ? err.message
+            : 'Camera permission denied or unavailable. Please use "Take Photo" or "Upload & Scan" below.';
       setOutcome({ type: 'error', message: msg });
       toast.error(msg);
     }
@@ -294,6 +292,13 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
   };
 
   useEffect(() => {
+    if (isCameraActive && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      void videoRef.current.play().catch(() => {});
+    }
+  }, [isCameraActive]);
+
+  useEffect(() => {
     return () => {
       if (scanTimerRef.current !== null) {
         window.clearInterval(scanTimerRef.current);
@@ -367,14 +372,14 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
               />
             </div>
 
-            {/* Upload QR Image from Gallery */}
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">
+            {/* Upload QR Image from Gallery or Native Camera Capture */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">
               <div className="text-xs">
                 <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                  Upload QR from Gallery
+                  Upload or Capture QR Photo
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  Select a saved QR pass image (PNG / JPG) to scan &amp; check in.
+                  Pick from gallery or open phone camera directly (PNG / JPG).
                 </span>
               </div>
               <input
@@ -384,16 +389,36 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
                 onChange={(e) => void handleFileUpload(e)}
                 className="hidden"
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                isLoading={isProcessing}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="w-3.5 h-3.5 mr-1.5" />
-                Upload &amp; Scan
-              </Button>
+              <input
+                ref={captureInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => void handleFileUpload(e)}
+                className="hidden"
+              />
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  isLoading={isProcessing}
+                  onClick={() => captureInputRef.current?.click()}
+                >
+                  <Camera className="w-3.5 h-3.5 mr-1.5" />
+                  Take Photo
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  isLoading={isProcessing}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="w-3.5 h-3.5 mr-1.5" />
+                  Upload &amp; Scan
+                </Button>
+              </div>
             </div>
 
             <form
