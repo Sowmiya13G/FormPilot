@@ -56,16 +56,18 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
     }
   };
 
-  const submitScanCode = async (rawCode: string) => {
+  const submitScanCode = async (rawCode: string, fromCamera = false) => {
     const trimmed = rawCode.trim();
     if (!trimmed) return;
 
     // Debounce identical consecutive camera reads within 3 seconds
-    const now = Date.now();
-    if (lastScannedRef.current.code === trimmed && now - lastScannedRef.current.at < 3000) {
-      return;
+    if (fromCamera) {
+      const now = Date.now();
+      if (lastScannedRef.current.code === trimmed && now - lastScannedRef.current.at < 3000) {
+        return;
+      }
+      lastScannedRef.current = { code: trimmed, at: now };
     }
-    lastScannedRef.current = { code: trimmed, at: now };
 
     setIsProcessing(true);
     try {
@@ -126,31 +128,69 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
 
   const startCamera = async () => {
     setOutcome(null);
-    try {
-      const { Html5Qrcode } = await import('html5-qrcode');
-      setIsCameraActive(true);
-      // Wait a tick for #qr-reader-container to mount
-      await new Promise((r) => setTimeout(r, 100));
 
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      const msg =
+        'Camera access is unavailable in this browser context. Please open the site over HTTPS or use Upload & Scan.';
+      setOutcome({ type: 'error', message: msg });
+      toast.error(msg);
+      return;
+    }
+
+    try {
+      // Trigger the browser camera permission prompt immediately inside the user tap gesture
+      const probeStream = await navigator.mediaDevices
+        .getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+        .catch(() => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
+      probeStream.getTracks().forEach((t) => t.stop());
+
+      setIsCameraActive(true);
+      const { Html5Qrcode } = await import('html5-qrcode');
       const scanner = new Html5Qrcode('qr-reader-container');
       scannerRef.current = scanner;
-      await scanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 240, height: 240 } },
-        (decodedText: string) => {
-          void submitScanCode(decodedText);
-        },
-        () => {
-          // Ignore per-frame decode misses
+
+      let cameraConfig: string | MediaTrackConstraints = { facingMode: 'environment' };
+      try {
+        const cameras = await Html5Qrcode.getCameras();
+        if (Array.isArray(cameras) && cameras.length > 0) {
+          const backCam = cameras.find((c) =>
+            /back|rear|environment/i.test(c.label || '')
+          );
+          cameraConfig = (backCam || cameras[0]).id;
         }
-      );
+      } catch {
+        // Fall back to facingMode constraint
+      }
+
+      try {
+        await scanner.start(
+          cameraConfig,
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText: string) => {
+            void submitScanCode(decodedText, true);
+          },
+          () => {
+            // Ignore per-frame decode misses
+          }
+        );
+      } catch {
+        await scanner.start(
+          { facingMode: 'user' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText: string) => {
+            void submitScanCode(decodedText, true);
+          },
+          () => {}
+        );
+      }
     } catch (err) {
       setIsCameraActive(false);
-      toast.error(
+      const msg =
         err instanceof Error
           ? err.message
-          : 'Unable to access camera. Check browser camera permissions or use manual scan.'
-      );
+          : 'Camera permission denied or unavailable. Please allow camera access in browser settings or use Upload & Scan.';
+      setOutcome({ type: 'error', message: msg });
+      toast.error(msg);
     }
   };
 
@@ -179,30 +219,61 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
         }
       }
 
-      // 2. Decode via offscreen canvas + jsQR (with white quiet-zone padding)
+      // 2. Decode via offscreen canvas + jsQR across multiple scales with white quiet-zone padding
       const jsQR = (await import('jsqr')).default;
-      const maxDim = 1400;
-      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-      const drawW = Math.max(1, Math.round(img.naturalWidth * scale));
-      const drawH = Math.max(1, Math.round(img.naturalHeight * scale));
+      const natW = img.naturalWidth || img.width || 1;
+      const natH = img.naturalHeight || img.height || 1;
+      const maxNat = Math.max(natW, natH);
+      const targetDims = Array.from(
+        new Set([maxNat, 800, 500].map((d) => Math.min(d, maxNat > 500 ? d : maxNat)))
+      );
       const pad = 24;
 
-      const canvas = document.createElement('canvas');
-      canvas.width = drawW + pad * 2;
-      canvas.height = drawH + pad * 2;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return null;
+      for (const targetMax of targetDims) {
+        const scale = targetMax / maxNat;
+        const drawW = Math.max(1, Math.round(natW * scale));
+        const drawH = Math.max(1, Math.round(natH * scale));
 
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, pad, pad, drawW, drawH);
+        const canvas = document.createElement('canvas');
+        canvas.width = drawW + pad * 2;
+        canvas.height = drawH + pad * 2;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) continue;
 
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const decoded = jsQR(imageData.data, imageData.width, imageData.height, {
-        inversionAttempts: 'attemptBoth',
-      });
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, pad, pad, drawW, drawH);
 
-      return decoded?.data || null;
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const decoded = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'attemptBoth',
+        });
+
+        if (decoded?.data) {
+          return decoded.data;
+        }
+      }
+
+      // 3. Fallback to Html5Qrcode.scanFile on an off-screen (non-hidden) container
+      try {
+        const { Html5Qrcode } = await import('html5-qrcode');
+        const fileScanner = new Html5Qrcode('qr-file-reader-container');
+        try {
+          const decodedText = await fileScanner.scanFile(file, false);
+          if (decodedText) return decodedText;
+        } finally {
+          try {
+            fileScanner.clear();
+          } catch {
+            // Ignore cleanup errors
+          }
+        }
+      } catch {
+        // Ignore fallback failure
+      }
+
+      return null;
     } finally {
       URL.revokeObjectURL(objectUrl);
     }
@@ -288,12 +359,19 @@ export function ScanQrClient({ initialCheckIns }: ScanQrClientProps) {
               Scanner Input
             </h2>
 
-            {isCameraActive && (
-              <div
-                id="qr-reader-container"
-                className="w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-black min-h-[260px]"
-              />
-            )}
+            <div
+              id="qr-reader-container"
+              className={
+                isCameraActive
+                  ? 'w-full rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-black min-h-[260px]'
+                  : 'h-0 overflow-hidden'
+              }
+            />
+            <div
+              id="qr-file-reader-container"
+              style={{ position: 'fixed', left: '-9999px', top: 0, width: '320px', height: '320px' }}
+              aria-hidden="true"
+            />
 
             {/* Upload QR Image from Gallery */}
             <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">

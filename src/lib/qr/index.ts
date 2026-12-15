@@ -57,11 +57,11 @@ export function buildQrPayload(params: {
  */
 export async function generateQrDataUrl(payload: string): Promise<string> {
   return QRCode.toDataURL(payload, {
-    width: 320,
-    margin: 2,
+    width: 440,
+    margin: 4,
     errorCorrectionLevel: 'M',
     color: {
-      dark: '#1e1b4b',
+      dark: '#000000',
       light: '#ffffff',
     },
   });
